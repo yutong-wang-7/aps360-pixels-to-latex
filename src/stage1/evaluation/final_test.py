@@ -1,14 +1,14 @@
 r"""final_test.py: step 7, evaluate the final models ONCE on the held-out test data.
 
-PIPELINE  data_collection/: 1 get_fonts -> 2 make_dataset -> 3 data_figures -> 4 hasy
-          training/:        5 tune (optional) -> 6 train
-          evaluation/:      7 final_test (once, at the end)
+PIPELINE  stage1/datagen/:    1 get_fonts -> 2 make_dataset -> 3 data_figures -> 4 hasy
+          stage1/training/:   5 tune (optional) -> 6 train   (models in stage1/models/)
+          stage1/evaluation/: 7 final_test (once, at the end)
 THIS FILE step 7
 READS     results/<model>.pt|.json and results/<model>_ft.pt (from train.py),
           data/test.npz (4 unseen test fonts), data/hasy.npz (HASY test writers)
 WRITES    results/final_test.json, figures/test_table.tex, figures/test_macros.tex
 USED BY   the final report
-RUN       python src/evaluation/final_test.py [--models ann cnn]
+RUN       python src/stage1/evaluation/final_test.py [--models ann cnn]
 ------------------------------------------------------------------------------
 
 Run this only after every choice (architecture, hyperparameters, epochs) has been made
@@ -21,8 +21,8 @@ for the trained models and, if they exist, the fine-tuned ones.
 import argparse, json, os, sys
 from pathlib import Path
 
-SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path[:0] = [os.path.join(SRC, d) for d in ("data_collection", "training", "evaluation")]
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+import paths  # puts every src/stage*/<folder> on sys.path
 
 from data import load_data
 from metrics import evaluate_hasy, evaluate_printed, group_map, load_trained

@@ -1,8 +1,8 @@
 """plotting.py: figures of training curves and predictions.
 
-PIPELINE  data_collection/: 1 get_fonts -> 2 make_dataset -> 3 data_figures -> 4 hasy
-          training/:        5 tune (optional) -> 6 train
-          evaluation/:      7 final_test (once, at the end)
+PIPELINE  stage1/datagen/:    1 get_fonts -> 2 make_dataset -> 3 data_figures -> 4 hasy
+          stage1/training/:   5 tune (optional) -> 6 train   (models in stage1/models/)
+          stage1/evaluation/: 7 final_test (once, at the end)
 THIS FILE helper: matplotlib figures
 READS     curves / predictions passed in by train.py
 WRITES    figures/fig_curves, fig_errors, fig_hasy, fig_tuning (.pdf for LaTeX, .png for viewing)
@@ -43,10 +43,10 @@ def plot_training_curve(path, out=None):
         path: The base path of the csv files produced during training
         out: file name to save the figure to (default: show it on screen)
     """
-    train_err = np.loadtxt("{}_train_err.csv".format(path))
-    val_err = np.loadtxt("{}_val_err.csv".format(path))
-    train_loss = np.loadtxt("{}_train_loss.csv".format(path))
-    val_loss = np.loadtxt("{}_val_loss.csv".format(path))
+    train_err = np.loadtxt("{}_train_err.csv".format(path), ndmin=1)
+    val_err = np.loadtxt("{}_val_err.csv".format(path), ndmin=1)
+    train_loss = np.loadtxt("{}_train_loss.csv".format(path), ndmin=1)
+    val_loss = np.loadtxt("{}_val_loss.csv".format(path), ndmin=1)
     n = len(train_err) # number of epochs
     fig, (a1, a2) = plt.subplots(1, 2, figsize=(8, 3))
     a1.set_title("Train vs Validation Error")

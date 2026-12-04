@@ -1,19 +1,19 @@
 """make_dataset.py: step 2, render every symbol in every font -> train/val/test images.
 
-PIPELINE  data_collection/: 1 get_fonts -> 2 make_dataset -> 3 data_figures -> 4 hasy
-          training/:        5 tune (optional) -> 6 train
-          evaluation/:      7 final_test (once, at the end)
+PIPELINE  stage1/datagen/:    1 get_fonts -> 2 make_dataset -> 3 data_figures -> 4 hasy
+          stage1/training/:   5 tune (optional) -> 6 train   (models in stage1/models/)
+          stage1/evaluation/: 7 final_test (once, at the end)
 THIS FILE step 2 (~1-3 min on CPU, parallel over fonts)
 READS     fonts/ (step 1), symbols.CLASSES, fonts_config.FONTS
 WRITES    data/{train,val,test}.npz, clean.npz, meta.json, class_counts.csv,
           look_alike_pairs.csv, font_distances.csv
 USED BY   data_figures, hasy (meta.json), training/ (all splits)
-RUN       python src/data_collection/make_dataset.py
+RUN       python src/stage1/datagen/make_dataset.py
 ------------------------------------------------------------------------------
 
 Build the stage-1 dataset (printed single symbols), following the proposal.
 
-  python src/data_collection/make_dataset.py --fonts-dir fonts --out data
+  python src/stage1/datagen/make_dataset.py --fonts-dir fonts --out data
 
 Steps
   1. find the fonts in fonts/ and their split (fonts_config.py; split by font)
@@ -37,7 +37,8 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+import paths  # puts every src/stage*/<folder> on sys.path
 import augment as A
 from fonts_config import FONTS, LEAK_TOL, SPLITS
 from render import OUT, CLEAN_SIDE, RENDER_PX, cmap, normalize_clean, render_hi
@@ -147,7 +148,7 @@ def main():
     # ---------------- find fonts and render them (one process per font)
     fonts = find_fonts(a.fonts_dir)
     if not fonts:
-        sys.exit(f"no fonts found in {a.fonts_dir}/ (run src/data_collection/get_fonts.py first)")
+        sys.exit(f"no fonts found in {a.fonts_dir}/ (run src/stage1/datagen/get_fonts.py first)")
     for s in SPLITS:
         names = [f["name"] for f in fonts if f["split"] == s]
         print(f"{s:5s}: {len(names)} fonts {names}")

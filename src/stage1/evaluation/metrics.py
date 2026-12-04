@@ -1,12 +1,12 @@
 """metrics.py: metrics of a trained model (accuracy, top-5, macro-F1, pairs merged).
 
-PIPELINE  data_collection/: 1 get_fonts -> 2 make_dataset -> 3 data_figures -> 4 hasy
-          training/:        5 tune (optional) -> 6 train
-          evaluation/:      7 final_test (once, at the end)
+PIPELINE  stage1/datagen/:    1 get_fonts -> 2 make_dataset -> 3 data_figures -> 4 hasy
+          stage1/training/:   5 tune (optional) -> 6 train   (models in stage1/models/)
+          stage1/evaluation/: 7 final_test (once, at the end)
 THIS FILE helper: predictions and metrics
 READS     datasets + info from data.py
 WRITES    nothing (returns dicts)
-USED BY   training/tune.py, training/train.py, evaluation/final_test.py, evaluation/equation_eval.py
+USED BY   training/tune.py, training/train.py, evaluation/final_test.py, stage2/evaluation/evaluate_baseline.py
 RUN       not run directly
 ------------------------------------------------------------------------------
 

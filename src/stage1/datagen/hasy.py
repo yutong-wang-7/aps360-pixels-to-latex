@@ -1,13 +1,13 @@
 r"""hasy.py: step 4, convert the HASYv2 handwriting dataset to my classes and format.
 
-PIPELINE  data_collection/: 1 get_fonts -> 2 make_dataset -> 3 data_figures -> 4 hasy
-          training/:        5 tune (optional) -> 6 train
-          evaluation/:      7 final_test (once, at the end)
+PIPELINE  stage1/datagen/:    1 get_fonts -> 2 make_dataset -> 3 data_figures -> 4 hasy
+          stage1/training/:   5 tune (optional) -> 6 train   (models in stage1/models/)
+          stage1/evaluation/: 7 final_test (once, at the end)
 THIS FILE step 4 (needs data/meta.json from step 2)
 READS     data/raw/HASYv2.tar.bz2 (download by hand), data/meta.json
 WRITES    data/hasy.npz, data/hasy_mapping.csv, figures/hasy_macros.tex
 USED BY   training/ and evaluation/ (handwriting zero-shot test and fine-tuning)
-RUN       python src/data_collection/hasy.py
+RUN       python src/stage1/datagen/hasy.py
 ------------------------------------------------------------------------------
 
 HASYv2 handwritten symbols -> my class set (proposal, stage 3).
@@ -20,7 +20,7 @@ can be tested zero-shot on handwriting (and later fine-tuned).
 
   1. download HASYv2.tar.bz2 (34.6 MB) from https://zenodo.org/records/259444
      into data/raw/
-  2. python src/data_collection/hasy.py
+  2. python src/stage1/datagen/hasy.py
 
 Steps
   * read hasy-data-labels.csv (path, symbol_id, latex, user_id)
@@ -39,7 +39,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+import paths  # puts every src/stage*/<folder> on sys.path
 from render import place, to_square
 
 # HASY label -> my canonical label (only where the two spellings differ)

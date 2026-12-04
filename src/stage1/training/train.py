@@ -1,8 +1,8 @@
 r"""train.py: step 6, train the final ANN and CNN, evaluate on validation data, write results.
 
-PIPELINE  data_collection/: 1 get_fonts -> 2 make_dataset -> 3 data_figures -> 4 hasy
-          training/:        5 tune (optional) -> 6 train
-          evaluation/:      7 final_test (once, at the end)
+PIPELINE  stage1/datagen/:    1 get_fonts -> 2 make_dataset -> 3 data_figures -> 4 hasy
+          stage1/training/:   5 tune (optional) -> 6 train   (models in stage1/models/)
+          stage1/evaluation/: 7 final_test (once, at the end)
 THIS FILE step 6; the driver. The pieces live in
             training/data.py        load datasets (printed splits, HASYv2 writer split)
             training/models.py      ANN baseline, CNN primary
@@ -15,7 +15,7 @@ READS     data/{train,val}.npz + meta.json, data/hasy.npz (optional),
 WRITES    results/<model>.pt|.json (+ <model>_ft.pt), results/ckpt/, results/curves/,
           figures/ (tables, macros, figures)
 USED BY   evaluation/final_test.py, the report (Baseline / Primary Model sections)
-RUN       python src/training/train.py [--load] [--finetune] [--models cnn]
+RUN       python src/stage1/training/train.py [--load] [--finetune] [--models cnn]
 ------------------------------------------------------------------------------
 
 Per model:
@@ -33,8 +33,8 @@ Test data is not touched here: that is evaluation/final_test.py.
 import argparse, json, os, shutil, sys
 from pathlib import Path
 
-SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path[:0] = [os.path.join(SRC, d) for d in ("data_collection", "training", "evaluation")]
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+import paths  # puts every src/stage*/<folder> on sys.path
 
 import numpy as np
 import torch
@@ -148,7 +148,7 @@ def main():
         print("HASY:", {s: len(hasy[s][0]) for s in hasy}, "writers val/test:",
               len(np.unique(hasy["val"][1]["user"])), len(np.unique(hasy["test"][1]["user"])))
     elif a.finetune:
-        sys.exit("--finetune needs data/hasy.npz (run src/data_collection/hasy.py)")
+        sys.exit("--finetune needs data/hasy.npz (run src/stage1/datagen/hasy.py)")
 
     # per model: train or load -> printed val metrics -> handwriting zero-shot -> fine-tune
     runs, preds, hpreds = {}, {}, {}

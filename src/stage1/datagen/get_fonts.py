@@ -1,13 +1,13 @@
 """get_fonts.py: step 1, put the 18 math font files into fonts/.
 
-PIPELINE  data_collection/: 1 get_fonts -> 2 make_dataset -> 3 data_figures -> 4 hasy
-          training/:        5 tune (optional) -> 6 train
-          evaluation/:      7 final_test (once, at the end)
+PIPELINE  stage1/datagen/:    1 get_fonts -> 2 make_dataset -> 3 data_figures -> 4 hasy
+          stage1/training/:   5 tune (optional) -> 6 train   (models in stage1/models/)
+          stage1/evaluation/: 7 final_test (once, at the end)
 THIS FILE step 1
 READS     fonts_config.FONTS; a local TeX install if any; CTAN (internet)
 WRITES    fonts/*.otf
 USED BY   make_dataset (reads fonts/)
-RUN       python src/data_collection/get_fonts.py
+RUN       python src/stage1/datagen/get_fonts.py
 ------------------------------------------------------------------------------
 
 Collect the math fonts listed in fonts_config.py into fonts/.
@@ -18,14 +18,15 @@ Order of attempts for each font:
   3. download from CTAN, trying several mirrors, 3 tries each:
      the single .otf file first, then the package zip
 
-Usage:  python src/data_collection/get_fonts.py [--fonts-dir fonts]
+Usage:  python src/stage1/datagen/get_fonts.py [--fonts-dir fonts]
 Prints a table of what was found; fonts that fail are simply left out of the
 dataset (make_dataset.py only uses fonts present in fonts/).
 """
 import argparse, io, os, re, shutil, subprocess, sys, time, urllib.request, zipfile
 from pathlib import Path
 
-sys.path.insert(0, os.path.dirname(__file__))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+import paths  # puts every src/stage*/<folder> on sys.path
 from fonts_config import FONTS
 
 # mirrors.ctan.org redirects to a random mirror, which occasionally fails or is

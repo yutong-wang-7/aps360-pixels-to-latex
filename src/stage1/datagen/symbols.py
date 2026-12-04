@@ -1,13 +1,13 @@
 """symbols.py: the 160 classes (what the model predicts) and the near-identical groups.
 
-PIPELINE  data_collection/: 1 get_fonts -> 2 make_dataset -> 3 data_figures -> 4 hasy
-          training/:        5 tune (optional) -> 6 train
-          evaluation/:      7 final_test (once, at the end)
+PIPELINE  stage1/datagen/:    1 get_fonts -> 2 make_dataset -> 3 data_figures -> 4 hasy
+          stage1/training/:   5 tune (optional) -> 6 train   (models in stage1/models/)
+          stage1/evaluation/: 7 final_test (once, at the end)
 THIS FILE helper: defines labels; no computation
 READS     nothing
 WRITES    nothing
 USED BY   make_dataset (rendering), data_figures, evaluation/metrics (NEAR_IDENTICAL)
-RUN       python src/data_collection/symbols.py   (prints class counts as a sanity check)
+RUN       python src/stage1/datagen/symbols.py   (prints class counts as a sanity check)
 ------------------------------------------------------------------------------
 
 Class table: one canonical LaTeX command per visual glyph (proposal, Appendix A).

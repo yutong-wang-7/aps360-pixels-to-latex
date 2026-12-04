@@ -1,12 +1,12 @@
 """models.py: the neural networks (same template as Lab 3).
 
-PIPELINE  data_collection/: 1 get_fonts -> 2 make_dataset -> 3 data_figures -> 4 hasy
-          training/:        5 tune (optional) -> 6 train
-          evaluation/:      7 final_test (once, at the end)
+PIPELINE  stage1/datagen/:    1 get_fonts -> 2 make_dataset -> 3 data_figures -> 4 hasy
+          stage1/training/:   5 tune (optional) -> 6 train   (models in stage1/models/)
+          stage1/evaluation/: 7 final_test (once, at the end)
 THIS FILE helper: model classes and their default sizes
 READS     nothing
 WRITES    nothing
-USED BY   training/tune.py, training/train.py, evaluation/final_test.py
+USED BY   training/tune.py, training/train.py, evaluation/final_test.py, stage2/models/crnn.py
 RUN       not run directly
 ------------------------------------------------------------------------------
 

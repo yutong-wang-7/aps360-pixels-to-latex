@@ -1,18 +1,18 @@
 """data_figures.py: step 3, figures/tables about the dataset for the report.
 
-PIPELINE  data_collection/: 1 get_fonts -> 2 make_dataset -> 3 data_figures -> 4 hasy
-          training/:        5 tune (optional) -> 6 train
-          evaluation/:      7 final_test (once, at the end)
+PIPELINE  stage1/datagen/:    1 get_fonts -> 2 make_dataset -> 3 data_figures -> 4 hasy
+          stage1/training/:   5 tune (optional) -> 6 train   (models in stage1/models/)
+          stage1/evaluation/: 7 final_test (once, at the end)
 THIS FILE step 3
 READS     data/ (step 2)
 WRITES    figures/fig_*.{pdf,png}, figures/dataset_table.tex, figures/qa/
 USED BY   the report (Data Processing section)
-RUN       python src/data_collection/data_figures.py
+RUN       python src/stage1/datagen/data_figures.py
 ------------------------------------------------------------------------------
 
 Figures and tables for the Data Processing section, plus QA sheets.
 
-  python src/data_collection/data_figures.py --data data --out figures
+  python src/stage1/datagen/data_figures.py --data data --out figures
 
 Report figures (PDF + PNG):
   fig_fonts_grid      clean renders of selected symbols in every font, grouped by split
@@ -31,7 +31,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+import paths  # puts every src/stage*/<folder> on sys.path
 from symbols import CLASSES, GROUPS
 
 SPLIT_COLOR = {"train": "#1f4e79", "val": "#7a5c00", "test": "#8b1e3f"}

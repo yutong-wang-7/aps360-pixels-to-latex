@@ -1,16 +1,17 @@
 # Data generation and processing
 
-How every dataset in this project is built, in the order the scripts run. All scripts live in
-`src/data_collection/` (stage-2 evaluation helpers in `src/evaluation/`), run from the project root, are
+How every dataset in this project is built, in the order the scripts run. Stage-1 scripts live in
+`src/stage1/datagen/`, stage-2 (equation) scripts in `src/stage2/datagen/`; all run from the project root, are
 seeded (default seed 360), and write to `data/` and `figures/` (both regenerated, `data/` is not in git).
 
 | Step | Script | Output | Time (CPU) |
 |---|---|---|---|
 | 1 | `get_fonts.py` | `fonts/*.otf` (18 math fonts) | ~1 min (download) |
 | 2 | `make_dataset.py` | printed single symbols: `data/{train,val,test}.npz`, `clean.npz`, `meta.json`, statistics CSVs | ~2 min |
-| 2b | `make_equations.py` | printed equations: `data/equations/` (stretch goal) | ~15 s |
 | 3 | `data_figures.py` | dataset figures and tables in `figures/`, QA sheets in `figures/qa/` | ~1 min |
 | 4 | `hasy.py` | handwritten symbols: `data/hasy.npz`, `data/hasy_mapping.csv` | ~1 min |
+| S1 | `make_equations.py` (stage 2) | printed equations with symbol boxes: `data/equations/` (stretch goal) | ~20 s |
+| S2 | `make_lines.py` (stage 2) | fixed-height equation lines for the CRNN: `data/lines/` | ~2 min |
 
 ---
 
@@ -106,7 +107,7 @@ Also `clean.npz` (one clean render per font × class, for figures and checks), `
 fonts, split statistics, pixel mean / std, all augmentation settings), `class_counts.csv`,
 `look_alike_pairs.csv` (most similar class pairs), `font_distances.csv`.
 
-## 4. Handwritten symbols (`hasy.py`, split in `src/training/data.py`)
+## 4. Handwritten symbols (`hasy.py`, split in `src/stage1/training/data.py`)
 
 1. **Download** `HASYv2.tar.bz2` (34.6 MB, https://zenodo.org/records/259444) into `data/raw/` by hand.
 2. **Map labels.** HASYv2 has 168k black-on-white 32×32 images in 369 classes with LaTeX labels.
@@ -134,7 +135,7 @@ fonts, split statistics, pixel mean / std, all augmentation settings), `class_co
    class-balanced batches (`balanced_weights` in `data.py`). Validation writers are more even
    (no class above 2 %).
 
-## 5. Printed equations — stage 2, stretch goal (`make_equations.py`)
+## 5. Printed equations — stage 2, stretch goal (`src/stage2/datagen/make_equations.py`)
 
 **Rule:** each equation is one randomly chosen *statement template* whose slots are filled with random
 *expressions*, built recursively from *atoms* joined by binary operators. Every token is one of the 160
@@ -196,23 +197,55 @@ form, not meaning (e.g. `Σ ⊇ (41, ∞)` can occur).
   Each gap is scaled by a per-equation tightness (uniform 0.75–1.25) and a per-gap factor (0.6–1.4), and
   every advance gets an extra −0.03 to +0.05 em, so some neighbours touch (as in real documents).
 - **Labels:** every symbol is also drawn on its own layer; its ink box (pixels > 96 of 255, the same
-  threshold the segmenter uses) and class id are stored in reading order.
+  threshold the segmenter uses, `make_equations.INK`) and class id are stored in reading order, plus the
+  baseline's y coordinate (the baseline's rules measure each class's size and height from it).
 
 **Result:** train 2,000 equations (21,434 symbols), val 500 (5,238), test 500 (5,643); mean length
 10.7 symbols; all 160 classes occur.
 
 **Files** — `data/equations/`:
 - `train/`, `val/`, `test/`: `eq_00000.png`, … (black ink on white)
-- `<split>.jsonl`: one line per equation: `file`, `font`, `px`, `tokens` (LaTeX), `labels` (class ids),
-  `boxes` (`[x0, y0, x1, y1]` per symbol)
+- `<split>.jsonl`: one line per equation: `file`, `font`, `px`, `baseline`, `tokens` (LaTeX), `labels`
+  (class ids), `boxes` (`[x0, y0, x1, y1]` per symbol)
 - `summary.json`: counts, lengths, classes used per split
 
-**Segmentation check** (`src/evaluation/segment.py`, no PyTorch needed):
+**Segmentation check** (`src/stage2/evaluation/segment_check.py`, no PyTorch needed):
 ink > 96 → 8-connected components (components < 3 px dropped) → merge components whose horizontal
 overlap is ≥ 50 % of the narrower one (the parts of `i`, `=`, `\leq`, `\div`, `:`, `;`, `!`) → sort left
 to right. On the validation equations it finds 99.7 % of the symbols (IoU ≥ 0.5) and segments 93.6 % of
 the equations exactly. Failures: `\ll` / `\gg` split into two pieces (two separate chevrons), and touching
 neighbours merge.
+
+## 5b. Equation lines for the sequential model (`src/stage2/datagen/make_lines.py`)
+
+The CRNN (`src/stage2/models/crnn.py`) reads a whole equation and is trained from (image, label sequence)
+pairs alone, so it needs no boxes but many more equations than the 2,000 above.
+
+- **train:** 20,000 (`--n-train`) new equations from the same grammar and renderer (`make_equations.Grammar`,
+  `render_equation`), training fonts only, own seed (`[seed, 3000, chunk]`, 500 equations per chunk, so
+  the output does not depend on the number of worker processes). Drawn at twice the font size (80–112 px),
+  then augmented as a whole line with the stage-1 augmentation functions (`augment.py`), same
+  probabilities: stroke weight, slant, rotation (±1.5° instead of ±8°), pen-line redraw / binarize, blur,
+  noise. No elastic warp (its grid is sized for one glyph). 20 % are left clean.
+- **val / test:** the same 500 / 500 equation images as above (clean), so the baseline and the CRNN are
+  scored on identical images.
+- **Normalization** (every split): crop to the ink box → resize to an ink height of 40 px, aspect ratio kept
+  (area filter when shrinking) → centre in a 48 px tall canvas with 4 empty columns left and right.
+  Augmented lines vary the ink height (32–44 px) and shift it vertically by up to ±3 px.
+
+**Result:** train 20,000 lines (mean width 311 px), val 500 (317 px), test 500 (341 px).
+
+**Files** — `data/lines/{train,val,test}.npz` (lines have different widths, so they are stored side by side):
+
+| key | shape / dtype | meaning |
+|---|---|---|
+| `X` | (48, total width) uint8 | ink = 255 on 0; line *i* is the next `width[i]` columns |
+| `width` | (N,) int32 | width of each line |
+| `y` | (total length,) int16 | class ids of all lines, one after another |
+| `length` | (N,) int16 | number of symbols of each line |
+
+`make_lines.load_lines(data, split)` returns them as lists of lines and label arrays; `summary.json`
+holds the counts and settings.
 
 ## 6. Figures and checks (`data_figures.py`)
 
@@ -226,10 +259,11 @@ neighbours merge.
 ## Reproduce
 
 ```bash
-python src/data_collection/get_fonts.py
-python src/data_collection/make_dataset.py        # --n-train 60 --n-eval 10 --seed 360
-python src/data_collection/make_equations.py      # optional (stage 2)
-python src/data_collection/data_figures.py
-python src/data_collection/hasy.py                # after downloading HASYv2 into data/raw/
-python src/evaluation/segment.py                  # optional: segmentation check on val equations
+python src/stage1/datagen/get_fonts.py
+python src/stage1/datagen/make_dataset.py         # --n-train 60 --n-eval 10 --seed 360
+python src/stage1/datagen/data_figures.py
+python src/stage1/datagen/hasy.py                 # after downloading HASYv2 into data/raw/
+python src/stage2/datagen/make_equations.py       # optional (stage 2)
+python src/stage2/evaluation/segment_check.py     # optional: segmentation check on val equations
+python src/stage2/datagen/make_lines.py           # optional (stage 2, sequential model)
 ```

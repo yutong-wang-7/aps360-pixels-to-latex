@@ -1,8 +1,8 @@
 """report.py: LaTeX tables and macros with the results, for the progress report.
 
-PIPELINE  data_collection/: 1 get_fonts -> 2 make_dataset -> 3 data_figures -> 4 hasy
-          training/:        5 tune (optional) -> 6 train
-          evaluation/:      7 final_test (once, at the end)
+PIPELINE  stage1/datagen/:    1 get_fonts -> 2 make_dataset -> 3 data_figures -> 4 hasy
+          stage1/training/:   5 tune (optional) -> 6 train   (models in stage1/models/)
+          stage1/evaluation/: 7 final_test (once, at the end)
 THIS FILE helper: writes .tex files that report/progress_report.tex \\input's
 READS     the results dicts built by train.py
 WRITES    figures/results_table.tex     printed-font metrics per model

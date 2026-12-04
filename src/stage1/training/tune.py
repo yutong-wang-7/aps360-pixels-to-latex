@@ -4,7 +4,7 @@ READS   data/  (train, clean val, HASY val)
 WRITES  results/tuning/best_<model>.json  best setting per model (train.py uses it)
         results/tuning/grid.json          every setting with its curve
         figures/tuning_table.tex, figures/fig_tuning.{pdf,png}
-RUN     python src/training/tune.py [--models cnn] [--epochs 6] [--train-frac 0.3]
+RUN     python src/stage1/training/tune.py [--models cnn] [--epochs 6] [--train-frac 0.3]
 
 Each setting trains for --epochs on a random --train-frac of the training images.
 Score = mean of printed val error (best epoch) and zero-shot HASY handwriting val error
@@ -13,8 +13,8 @@ Score = mean of printed val error (best epoch) and zero-shot HASY handwriting va
 import argparse, itertools, json, os, sys
 from pathlib import Path
 
-SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path[:0] = [os.path.join(SRC, d) for d in ("data_collection", "training", "evaluation")]
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+import paths  # puts every src/stage*/<folder> on sys.path
 
 import numpy as np
 import torch

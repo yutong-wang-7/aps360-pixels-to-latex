@@ -1,8 +1,8 @@
 """data.py: load the generated data as PyTorch datasets (printed fonts + HASYv2).
 
-PIPELINE  data_collection/: 1 get_fonts -> 2 make_dataset -> 3 data_figures -> 4 hasy
-          training/:        5 tune (optional) -> 6 train
-          evaluation/:      7 final_test (once, at the end)
+PIPELINE  stage1/datagen/:    1 get_fonts -> 2 make_dataset -> 3 data_figures -> 4 hasy
+          stage1/training/:   5 tune (optional) -> 6 train   (models in stage1/models/)
+          stage1/evaluation/: 7 final_test (once, at the end)
 THIS FILE helper: data loading for training / evaluation
 READS     data/{train,val,test}.npz, data/meta.json (step 2), data/hasy.npz (step 4)
 WRITES    nothing
