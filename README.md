@@ -12,7 +12,7 @@ on handwritten symbols (HASYv2). Flat printed equations (stage 2) are a stretch 
 | CNN (primary)  | 692k | 98.0 | 98.9 | 94.1 | 63.3 | 78.4 |
 
 "Merged": a prediction in the true class's near-identical group (e.g. o / O / 0) counts as correct.
-All numbers come from `figures/results_macros.tex`, written by `src/training/train.py`.
+All numbers come from `figures/results_macros.tex`, written by `src/stage1/training/train.py`.
 
 How every dataset is generated and processed (classes, fonts, rendering, augmentation, HASYv2 split,
 equation grammar): see [`data_generation.md`](data_generation.md).
@@ -21,40 +21,62 @@ equation grammar): see [`data_generation.md`](data_generation.md).
 ```powershell
 python -m venv .venv; .venv\Scripts\Activate.ps1
 .\setup_gpu.ps1                                   # CUDA build of PyTorch + requirements (NVIDIA GPU)
-python src/data_collection/get_fonts.py
-python src/data_collection/make_dataset.py
-python src/data_collection/hasy.py                # after downloading HASYv2 into data/raw/ (see below)
-python src/training/tune.py
-python src/training/train.py --finetune
+python src/stage1/datagen/get_fonts.py
+python src/stage1/datagen/make_dataset.py
+python src/stage1/datagen/hasy.py                # after downloading HASYv2 into data/raw/ (see below)
+python src/stage1/training/tune.py
+python src/stage1/training/train.py --finetune
 ```
 
 ## Layout
+Both stages use the same four folders. `src/paths.py` puts every folder on `sys.path`, so any
+script imports any module by file name (stage 2 reuses stage-1 modules directly).
 ```
 src/
-  data_collection/      steps 1-4: build the datasets (CPU, any machine)
-    symbols.py          160 classes (proposal Appendix A) + NEAR_IDENTICAL groups
-    fonts_config.py     18 OpenType math fonts and the font-family split (11 train / 3 val / 4 test)
-    get_fonts.py        1  collects the fonts into fonts/ (local TeX install first, then CTAN)
-    render.py           render at 128 px -> crop to bbox -> pad to square -> 32x32 area resize
-    augment.py          rotation, scale, shift, stroke weight, blur, noise + handwriting-style
-                        elastic warp, slant, pen-line redraw, binarize (seeded)
-    make_dataset.py     2  builds data/*.npz + meta.json + class_counts / look_alike_pairs / font_distances
-    make_equations.py   2b flat equations (grammar, one font per equation) -> data/equations/ (stretch goal)
-    data_figures.py     3  dataset figures (figures/) + per-font QA sheets (figures/qa/)
-    hasy.py             4  HASYv2 handwritten symbols -> my classes, same normalization -> data/hasy.npz
-  training/             steps 5-6: train the models (GPU if available)
-    data.py             load datasets (printed splits, HASYv2 writer-disjoint split), get_loader
-    models.py           ANN baseline, CNN primary (Lab 3 style), default sizes, build_model
-    train_loop.py       train_net / evaluate / get_model_name (Lab 3 template; Adam + cosine)
-    tune.py             5  hyperparameter grid search -> results/tuning/best_<model>.json
-    train.py            6  train ANN + CNN with the tuned settings, validation results, fine-tuning
-  evaluation/           metrics, figures, tables; step 7
-    metrics.py          accuracy, top-5, macro-F1, pairs-merged metrics
-    plotting.py         plot_training_curve (Lab 3), report figures
-    report.py           LaTeX tables + macros for the report
-    final_test.py       7  evaluate the final models ONCE on test fonts + HASY test writers
-    segment.py          stage 2 (stretch): connected components + overlap merge; checks itself vs true boxes
-    equation_eval.py    stage 2 (stretch): segment -> classify -> exact match (val fonts; --test at the end)
+  paths.py                 import paths for every script (module file names are unique)
+  stage1/                  single symbols: 32x32 image -> LaTeX command
+    datagen/               steps 1-4: build the datasets (CPU, any machine)
+      symbols.py           160 classes (proposal Appendix A) + NEAR_IDENTICAL groups
+      fonts_config.py      18 OpenType math fonts and the font-family split (11 train / 3 val / 4 test)
+      get_fonts.py         1  collects the fonts into fonts/ (local TeX install first, then CTAN)
+      render.py            render at 128 px -> crop to bbox -> pad to square -> 32x32 area resize
+      augment.py           rotation, scale, shift, stroke weight, blur, noise + handwriting-style
+                           elastic warp, slant, pen-line redraw, binarize (seeded)
+      make_dataset.py      2  builds data/*.npz + meta.json + class_counts / look_alike_pairs / font_distances
+      data_figures.py      3  dataset figures (figures/) + per-font QA sheets (figures/qa/)
+      hasy.py              4  HASYv2 handwritten symbols -> my classes, same normalization -> data/hasy.npz
+    models/
+      models.py            ANN baseline, CNN primary (Lab 3 style), default sizes, build_model
+    training/              steps 5-6: train the models (GPU if available)
+      data.py              load datasets (printed splits, HASYv2 writer-disjoint split), get_loader
+      train_loop.py        train_net / evaluate / get_model_name (Lab 3 template; Adam + cosine)
+      tune.py              5  hyperparameter grid search -> results/tuning/best_<model>.json
+      train.py             6  train ANN + CNN with the tuned settings, validation results, fine-tuning
+    evaluation/            metrics, figures, tables; step 7
+      metrics.py           accuracy, top-5, macro-F1, pairs-merged metrics
+      plotting.py          plot_training_curve (Lab 3), report figures
+      report.py            LaTeX tables + macros for the report
+      final_test.py        7  evaluate the final models ONCE on test fonts + HASY test writers
+  stage2/                  flat printed equations (stretch goal): equation image -> LaTeX token sequence
+    datagen/
+      make_equations.py    S1 flat equations (grammar, one font per equation, symbol boxes) -> data/equations/
+      make_lines.py        S2 fixed-height lines for the CRNN: 20k new augmented train equations
+                              + the same val / test equations as the baseline -> data/lines/
+    models/
+      segment.py           baseline: connected components + overlap merge, left to right
+      rules.py             baseline: split too-wide segments, size / height check in near-identical
+                           groups, < < -> \ll (class sizes measured on the training equations)
+      crnn.py              sequential: stage-1 CNN conv blocks (weights loaded) -> BiLSTM -> CTC
+    training/
+      lines.py             variable-width line batches
+      tune_rules.py        grid search over the baseline's rule thresholds (validation exact match)
+      tune_crnn.py         grid search over the CRNN's learning rate, LSTM width / depth, frame stride
+      train_crnn.py        train the CRNN with CTC (--init stage1 | scratch), then evaluate it
+    evaluation/
+      eq_metrics.py        edit distance, symbol acc, exact match (both methods)
+      eq_report.py         results/stage2/methods_<split>.json, comparison table / macros, figures
+      segment_check.py     segmenter vs true boxes (no PyTorch needed)
+      evaluate_baseline.py baseline: segment -> stage-1 CNN -> rules (nothing trained); rule ablation
 report/                 progress_report.tex (numbers fill in from figures/*_macros.tex)
 fonts/  data/  results/  figures/qa/   generated, not in git
 ```
@@ -62,14 +84,13 @@ fonts/  data/  results/  figures/qa/   generated, not in git
 ## Data generation (CPU, any machine, ~1-3 min)
 ```bash
 pip install -r requirements.txt
-python src/data_collection/get_fonts.py      # prints which fonts were found / downloaded
-python src/data_collection/make_dataset.py   # defaults: --n-train 60 --n-eval 10 --seed 360
-python src/data_collection/make_equations.py # stage 2 (stretch goal): 2000 / 500 / 500 equations
-python src/data_collection/data_figures.py
+python src/stage1/datagen/get_fonts.py     # prints which fonts were found / downloaded
+python src/stage1/datagen/make_dataset.py  # defaults: --n-train 60 --n-eval 10 --seed 360
+python src/stage1/datagen/data_figures.py
 ```
 
 HASYv2 (stage 3, handwriting): download `HASYv2.tar.bz2` (34.6 MB) from
-https://zenodo.org/records/259444 into `data/raw/`, then `python src/data_collection/hasy.py`.
+https://zenodo.org/records/259444 into `data/raw/`, then `python src/stage1/datagen/hasy.py`.
 
 ## Data format
 `data/{train,val,test}.npz`
@@ -105,15 +126,14 @@ GPU (Windows, NVIDIA): `.\setup_gpu.ps1` (in a PowerShell terminal) installs the
 PyTorch matching your driver into `.venv`; then run everything with `.venv\Scripts\python`.
 The training scripts use the GPU automatically when `torch.cuda.is_available()`.
 ```bash
-python src/training/tune.py                  # grid search (lr, batch size, model size): 6 epochs on 30 % of train;
-                                             #   score = mean of printed and handwritten val error
-python src/training/train.py                 # ANN + CNN, 12 epochs, tuned size / lr / batch (else defaults), Adam, cosine
-python src/training/train.py --load          # reuse results/<model>.pt, only re-evaluate (fast)
-python src/training/train.py --finetune      # + fine-tune on printed + HASYv2 train (16 epochs, lr 3e-4, best epoch kept)
-python src/evaluation/segment.py             # stage 2 (stretch) segmentation check (no PyTorch needed)
-python src/evaluation/equation_eval.py       # stage 2 (stretch): whole equations with the trained ANN / CNN
-python src/evaluation/final_test.py          # ONCE, at the end: test fonts + HASY test writers
+python src/stage1/training/tune.py              # grid search (lr, batch size, model size): 6 epochs on 30 % of train;
+                                                #   score = mean of printed and handwritten val error
+python src/stage1/training/train.py             # ANN + CNN, 12 epochs, tuned size / lr / batch (else defaults), Adam, cosine
+python src/stage1/training/train.py --load      # reuse results/<model>.pt, only re-evaluate (fast)
+python src/stage1/training/train.py --finetune  # + fine-tune on printed + HASYv2 train (16 epochs, lr 3e-4, best epoch kept)
+python src/stage1/evaluation/final_test.py      # ONCE, at the end: test fonts + HASY test writers
 ```
+
 `train.py` keeps the epoch with the lowest clean-val error (`results/<model>.pt`, `results/<model>.json`; every
 epoch's checkpoint in `results/ckpt/`, curves as CSV in `results/curves/`) and writes
 `figures/fig_curves`, `fig_errors`, `results_table.tex`, `confusions_table.tex`, `results_macros.tex`,
@@ -123,7 +143,7 @@ Selected models (tuning): ANN 1024-256-128-160 (316k parameters, lr 3e-3, batch 
 CNN 4 conv blocks with 32-64-128-256 channels + FC 256 (692k parameters, lr 1e-3, batch 64).
 Main metrics: top-1 / top-5 / macro-F1 on clean images of the unseen val fonts; augmented copies as a robustness check.
 
-- **Pairs merged:** every metric is also computed with the near-identical groups in `src/data_collection/symbols.py`
+- **Pairs merged:** every metric is also computed with the near-identical groups in `src/stage1/datagen/symbols.py`
   (`NEAR_IDENTICAL`) merged, i.e. a prediction anywhere in the true class's group counts as correct.
   Rule: same shape up to size/position after cropping to the ink box, plus the proposal's look-alikes.
 - **Handwriting (HASYv2):** models trained on printed fonts are tested zero-shot on handwriting.
@@ -132,8 +152,30 @@ Main metrics: top-1 / top-5 / macro-F1 on clean images of the unseen val fonts; 
   ~50 % of their images -> train, ~25 % -> val, ~25 % -> test; the bulk id -> train. Fine-tuning samples
   class-balanced batches, half printed and half handwritten.
 
+## Stage 2: flat printed equations (stretch goal)
+Needs the stage-1 data and CNN (`make_dataset.py`, `train.py`). Both methods are scored on the same
+500 validation equations (val fonts) with the same metrics (`stage2/evaluation/eq_metrics.py`); `--test` once at the end.
+```bash
+python src/stage2/datagen/make_equations.py              # S1: 2000 / 500 / 500 equations with symbol boxes (~20 s)
+python src/stage2/evaluation/segment_check.py            # optional: segmentation check (no PyTorch needed)
+python src/stage2/training/tune_rules.py                 # optional: 225 rule-threshold settings (~1 min)
+python src/stage2/evaluation/evaluate_baseline.py        # baseline: segment -> stage-1 CNN -> rules (~30 s)
+python src/stage2/datagen/make_lines.py                  # S2: line images for the CRNN (~2 min)
+python src/stage2/training/tune_crnn.py                  # optional: 54 CRNN settings, 8 epochs on 30 % (~70 min, GPU)
+python src/stage2/training/train_crnn.py                 # CRNN from the stage-1 CNN, tuned settings (GPU)
+python src/stage2/training/train_crnn.py --init scratch  # same model, random init (ablation)
+```
+The tuned settings (`results/stage2/tuning/best_{rules,crnn}.json`) are picked up automatically (`--no-tuned`
+ignores them). Final evaluation, once: add `--test` to `evaluate_baseline.py` and to `train_crnn.py --load`.
+Results go to `results/stage2/` (`methods_<split>.json` collects every method); the report reads
+`figures/stage2_table.tex` and `figures/stage2_macros.tex` (`\EqBaseExact`, `\EqBaserulesExact`, `\EqCrnnExact`, ...).
+Figures: `fig_stage2_steps` (the baseline step by step, from `evaluate_baseline.py`), `fig_stage2_frames` (the
+CRNN's per-frame output, from `train_crnn.py`), `fig_stage2_compare` and `fig_stage2_length` (all three methods,
+written by whichever script runs last), `fig_stage2_tuning` (`tune_crnn.py`; `--plot-only` redraws it and the
+table from the saved grid without training).
+
 ## Report
-`report/progress_report.tex` (course template) reads every number from `figures/*_macros.tex` and every
+`report/final_report.tex` and `report/progress_report.tex` (course template) reads every number from `figures/*_macros.tex` and every
 table from `figures/*.tex`, so re-running the scripts updates it; compile from inside `report/`.
 
 ## AI usage
