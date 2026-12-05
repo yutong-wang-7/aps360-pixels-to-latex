@@ -18,6 +18,9 @@
 \usepackage[font=small,skip=3pt]{caption}
 \setlist{nosep,leftmargin=*}
 \graphicspath{{../figures/}{./}} % figures written by the scripts in src/
+\setlength{\textfloatsep}{6pt plus 2pt minus 2pt}
+\setlength{\floatsep}{6pt plus 2pt minus 2pt}
+\setlength{\intextsep}{6pt plus 2pt minus 2pt}
 
 % ---------------------------------------------------------------- results
 % Every number below comes from a LaTeX macro written by the scripts (re-running them updates the report):
@@ -58,32 +61,25 @@
 
 \maketitle
 
-\vspace{-0.45in}
+\vspace{-0.5in}
 
 % =====================================================================
 \section{Introduction}
 \vspace{-0.05in}
-
-Writing math in \LaTeX{} is slowed down by recall: I recognize a symbol but forget its command
-(\cmd{epsilon} or \cmd{varepsilon}? \cmd{propto}?). Detexify~\cite{detexify} solves this for symbols
-drawn with a mouse; my goal is the image version, a lookup tool for students and researchers who see a
-symbol or a short formula on a page but do not know how to type it. The project has two stages.
-\textbf{Stage 1:} the input is a $32{\times}32$ image of one math symbol, the output its \LaTeX{} command,
-one of $K=160$ classes (digits, Latin and Greek letters, operators, relations, arrows, delimiters); the same
-classifier is also tested on, and fine-tuned for, handwritten symbols. \textbf{Stage 2:} the input is an
-image of a flat printed equation (one line, no fractions, exponents or roots), the output its sequence of
-commands, e.g.\ \texttt{\textbackslash forall x \textbackslash in A , x > 0}.
-
-Deep learning fits because there is no single template per class: a symbol's shape varies with font,
-stroke weight and handwriting style, many classes are near-identical ($\epsilon/\varepsilon$,
-$\phi/\varphi$, ${\cdot}/.$, $l/I/|$), and in an equation the symbols touch, split into several pieces, and
-are only told apart by their size and height on the line. Rendered training data is free and unlimited, and
-every result is measured on fonts (and writers) never seen in training.
+Writing math in \LaTeX{} is slowed down by recall: one recognizes a symbol but forgets its command
+(\cmd{varepsilon}? \cmd{propto}?). My goal is a lookup tool that reads it from an image.
+\textbf{Stage 1} classifies a $32{\times}32$ image of one printed or handwritten symbol into one of $K=160$
+commands (digits, Latin and Greek letters, operators, relations, arrows, delimiters). \textbf{Stage 2}
+reads an image of a flat printed equation (one line, no fractions or exponents) into its command sequence,
+e.g.\ \texttt{\textbackslash forall x \textbackslash in A , x > 0}. Machine learning fits because there is no
+template per class: shapes change with font, stroke weight and handwriting, many classes are near-identical
+($\epsilon/\varepsilon$, $l/I/|$), and in an equation symbols touch, break into pieces and are told apart
+only by their size and height on the line. Rendered training data is unlimited, and every result is measured
+on fonts and writers never seen in training.
 
 % =====================================================================
 \section{Illustration}
 \vspace{-0.05in}
-
 \begin{figure}[h]
 \centering
 \begin{tikzpicture}[font=\scriptsize, >={Stealth[length=3.5pt]},
@@ -121,122 +117,63 @@ baseline cuts it into symbols and classifies each with the stage-1 CNN; the CRNN
 Blue boxes are the stage-1 CNN, reused in both stage-2 methods. Details: Fig.~\ref{fig:arch}.}
 \label{fig:pipeline}
 \end{figure}
-\vspace{-0.15in}
 
 % =====================================================================
 \section{Background and Related Work}
 \vspace{-0.05in}
-
-\textbf{Symbol lookup.} Detexify~\cite{detexify} returns \LaTeX{} commands for a symbol drawn in the
-browser, from stroke input rather than images. \textbf{Formula recognition.} Deng et
-al.~\cite{im2latex} generate \LaTeX{} markup from formula images with an attention-based encoder--decoder;
-pix2tex~\cite{pix2tex} is an open-source transformer image-to-\LaTeX{} converter and Mathpix
-Snip~\cite{mathpix} a commercial one; Watch, Attend and Parse~\cite{wap} targets handwritten expressions.
-These systems handle full 2-D structure but are trained on large crawled corpora. \textbf{Text-line
-recognition.} My stage-2 model follows the CRNN of Shi et al.~\cite{crnn}: a CNN turns a text line into a
-sequence of column features, a bidirectional LSTM~\cite{lstm} adds context, and connectionist temporal
-classification (CTC)~\cite{ctc} trains it from the label sequence alone, without character boxes.
-\textbf{Segmentation.} The classical alternative, used by my baseline, cuts the line into connected
-components and classifies each~\cite{lenet}. Unlike the systems above, my project controls the data
-completely, so it can measure generalization to unseen fonts and compare the two approaches on identical
-images.
+Detexify~\cite{detexify} recognizes symbols from mouse strokes, not images. Deng et al.~\cite{im2latex}
+translate formula images to \LaTeX{} with an attention encoder--decoder; pix2tex~\cite{pix2tex} (open source)
+and Mathpix~\cite{mathpix} (commercial) are image-to-\LaTeX{} tools; Watch, Attend and Parse~\cite{wap} reads
+handwritten expressions; all train on large crawled corpora. My stage-2 model follows
+the CRNN of Shi et al.~\cite{crnn}: a CNN turns a text line into column features, a bidirectional
+LSTM~\cite{lstm} adds context, and CTC~\cite{ctc} trains it without character boxes. My baseline is the
+classical alternative: cut the line into connected components and classify each~\cite{lenet}. Because I
+generate the data, I can test generalization to unseen fonts and compare both approaches on identical images.
 
 % =====================================================================
 \section{Data Processing}
 \vspace{-0.05in}
-
-All data is generated or converted by seeded scripts in \texttt{src/*/datagen/}. Table~\ref{tab:data}
-lists every dataset and Fig.~\ref{fig:eq} shows how each is made.
-
-\begin{table}[h]
-\centering\small
-\caption{Datasets. Train / validation / test never share a font family (printed) or a writer
-(handwritten). Validation data is used for every model choice, test data once at the end.}
-\label{tab:data}
-\setlength{\tabcolsep}{4pt}\footnotesize
-\resizebox{\linewidth}{!}{\begin{tabular}{llll}
-\toprule
-Data (source) & Train & Val & Test \\
-\midrule
-Printed symbols (18 fonts~\cite{ctan}) & 11 fonts: 2{,}768 + 102{,}712 aug. & 3 fonts: 756 & 4 fonts: 1{,}007 \\
-Handwritten symbols (HASYv2~\cite{hasy}) & \res{HasySplitTrainImages} & \res{HasySplitValImages} (\res{HasySplitValWriters} writers) & \res{HasySplitTestImages} (\res{HasySplitTestWriters} writers) \\
-Printed equations (with symbol boxes) & \res{EqTrainN} (\res{EqTrainSymbols} symbols) & \res{EqValN} (\res{EqValSymbols}) & \res{EqTestN} (\res{EqTestSymbols}) \\
-Equation lines (for the CRNN) & 20{,}000 new, 80\% aug. & same \res{EqValN} & same \res{EqTestN} \\
-\bottomrule
-\end{tabular}}
-\end{table}
-
 \begin{figure}[h]
 \centering
-\begin{tikzpicture}[font=\scriptsize, >={Stealth[length=3pt]}, node distance=3mm,
-  s/.style={draw, rounded corners=1pt, align=center, minimum height=8mm, inner sep=2pt, text width=#1},
-  s/.default=22mm, src/.style={s=21mm, fill=gray!12}, proc/.style={s, fill=orange!15},
-  aug/.style={s, fill=red!10}, res/.style={s=20mm, fill=green!12}]
-  \node[src] (a0) {\textbf{18 math fonts}\\split by family\\11 / 3 / 4};
-  \node[proc, right=of a0] (a1) {render each glyph\\(128\,px em; letters\\70\% italic)};
-  \node[proc, right=of a1] (a2) {crop to ink, pad to\\square, resize to\\28\,px in $32{\times}32$};
-  \node[aug, right=of a2] (a3) {train only: rotate,\\scale, stroke, blur,\\noise, warp, pen redraw};
-  \node[res, right=of a3] (a4) {symbol image\\+ class};
-  \node[src, below=2mm of a0] (b0) {\textbf{HASYv2}\\handwriting,\\split by writer};
-  \node[proc, right=of b0] (b1) {map labels to my\\160 classes};
-  \node[proc, right=of b1] (b2) {same normalization\\as printed};
-  \node[res] (b4) at (a4 |- b0) {symbol image\\+ class};
-  \node[src, below=5mm of b0] (c0) {\textbf{grammar}\\relations, chains,\\sets, quantifiers};
-  \node[proc, right=of c0] (c1) {draw in one font of\\the split, \TeX{} spacing,\\shared baseline};
-  \node[proc, right=of c1] (c2) {draw each symbol\\alone: record its\\box and the baseline};
-  \node[res] (c4) at (a4 |- c0) {equation + labels\\+ boxes\\{\tiny(baseline; all evaluation)}};
-  \node[src, below=2mm of c0] (d0) {\textbf{grammar}\\20k new training\\equations};
-  \node[proc, right=of d0] (d1) {draw at $2\times$ size\\(training fonts)};
-  \node[aug, right=of d1] (d2) {augment whole line\\(stroke, slant, rotate,\\pen, blur; 20\% clean)};
-  \node[proc] (d3) at (a3 |- d0) {crop, resize to\\48\,px height\\(any width)};
-  \node[res] (d4) at (a4 |- d0) {line + labels\\{\tiny(CRNN training)}};
-  \foreach \u/\v in {a0/a1,a1/a2,a2/a3,a3/a4, b0/b1,b1/b2,b2/b4, c0/c1,c1/c2,c2/c4, d0/d1,d1/d2,d2/d3,d3/d4}
-    \draw[->] (\u) -- (\v);
-  \node[anchor=south west, font=\scriptsize\bfseries] at (a0.north west) {Stage 1: single symbols};
-  \node[anchor=south west, font=\scriptsize\bfseries] at (c0.north west) {Stage 2: flat equations};
-\end{tikzpicture}
-
-\vspace{1mm}
-\maybefig{width=0.62\linewidth}{fig_equations}
-\caption{Data. Top: the four generation pipelines (grey: source, orange: processing, red: augmentation,
-used for training only, green: what the models see). Bottom: generated validation equations (unseen fonts)
-with their ground-truth symbol boxes.}
-\label{fig:eq}
+\begin{minipage}[c]{0.62\linewidth}
+  \centering\footnotesize
+  \captionof{table}{Datasets. Splits never share a font family or a writer.}
+  \label{tab:data}
+  \setlength{\tabcolsep}{3pt}
+  \resizebox{\linewidth}{!}{\begin{tabular}{llll}
+  \toprule
+  Data & Train & Val & Test \\
+  \midrule
+  Printed symbols & 11 fonts, 105k & 3 fonts, 756 & 4 fonts, 1{,}007 \\
+  Handwritten & \res{HasySplitTrainImages} & \res{HasySplitValImages} & \res{HasySplitTestImages} \\
+  (HASYv2) & & \res{HasySplitValWriters} writers & \res{HasySplitTestWriters} writers \\
+  Equations & \res{EqTrainN} + 20k lines & \res{EqValN} & \res{EqTestN} \\
+  \bottomrule
+  \end{tabular}}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.35\linewidth}
+  \footnotesize Examples: real validation equations, their normalized $32{\times}32$ symbol crops and a CRNN
+  input line appear in Figs.~\ref{fig:steps}, \ref{fig:compare} and \ref{fig:frames}.
+\end{minipage}
 \end{figure}
-
-\textbf{Printed symbols.} Every image is normalized the same way, so the classifier sees only shape, not
-size (Fig.~\ref{fig:eq}, first row). The 18 fonts are split by \emph{family}, and the build stops if two
-fonts in different splits are closer than a measured similarity threshold. Training images (60 per class
-and font) are augmented, including handwriting-style warps and a \emph{pen} redraw (thin to a 1\,px
-skeleton, redraw at 1--3\,px).
-
-\textbf{Handwritten symbols.} HASYv2 labels are mapped to my classes (\res{HasyClasses} of 160 occur) and
-normalized the same way. Its official folds share writers, so I split by whole writers instead.
-
-\textbf{Printed equations.} A small recursive grammar produces flat statements: expressions (variables,
-numbers, $2x$, $f(x+1)$, $|x|$, $n!$ joined by binary operators) around a relation, inequality chains, sets
-$A=\{a,b\}$, intervals, quantifiers ($\forall x\in A,\ x>0$) and implications. Every token is one of the 160
-classes (mean length \res{EqMeanLen} symbols; all \res{EqClassesUsed} classes occur). Symbols keep their
-natural size on a shared baseline, with \TeX's spacing (binary operator $\nicefrac{4}{18}$\,em, relation
-$\nicefrac{5}{18}$\,em) jittered so that some neighbours touch.
-
-\textbf{Equation lines.} The CRNN needs no boxes but many more equations: 20{,}000 new training equations
-(training fonts, own seed), each augmented as a whole line. Validation and test lines are the \emph{same}
-images the baseline is scored on, so the two methods are compared on identical inputs.
-
-\textbf{Challenges.} Anti-aliasing makes exact pixel checks impossible, so near-identical classes and the
-font-leak check use tolerances. HASY's largest user id holds 76k images with no known writer and no images
-of 24 classes, which forced the writer split. In stage 2, symbols with two separate parts side by side
-(\cmd{ll}, \cmd{gg}) and the italic overhang of letters make ``one connected component per symbol'' false.
+All data is generated or converted by seeded scripts.
+\begin{itemize}
+  \item \textbf{Printed symbols.} Each glyph of 18 free math fonts~\cite{ctan} is rendered, cropped to its
+  ink, padded to a square and resized to 28\,px in a $32{\times}32$ image. Fonts are split by \emph{family},
+  with a check that no two fonts across splits look alike. Training images (60 per class and font) are
+  augmented: rotation, scale, stroke weight, blur, noise, elastic warp, pen redraw.
+  \item \textbf{Handwritten symbols.} HASYv2~\cite{hasy} labels are mapped to my classes (\res{HasyClasses}
+  of 160 occur), normalized the same way and split by writer (the official folds share writers).
+  \item \textbf{Equations.} A recursive grammar writes flat statements (relations, inequality chains, sets,
+  intervals, quantifiers; mean \res{EqMeanLen} symbols). Each is drawn in one font of its split on a shared
+  baseline with \TeX{} spacing, jittered so that some neighbours touch, and each symbol's box is recorded.
+  The CRNN gets 20k more training equations, augmented as whole lines; lines are resized
+  to 48\,px high. Both methods are scored on the same validation and test images.
+\end{itemize}
 
 % =====================================================================
 \section{Architecture}
 \vspace{-0.05in}
-
-Both stages share one convolutional feature extractor: the stage-1 CNN (Fig.~\ref{fig:arch}a) is trained
-on single symbols, and its four convolution blocks are then reused, with their trained weights, as the
-encoder of the stage-2 CRNN (Fig.~\ref{fig:arch}b).
-
 % feature map as a box: front face = channels (thickness) x height, depth = width
 \newcommand{\fmap}[6]{% #1 x, #2 thickness, #3 height, #4 depth, #5 color, #6 name
   \fill[#5!28, draw=#5!60!black, line width=0.3pt] (#1,-#3/2) rectangle ++(#2,#3);
@@ -273,7 +210,7 @@ encoder of the stage-2 CRNN (Fig.~\ref{fig:arch}b).
 \end{tikzpicture}
 
 \vspace{2mm}
-\begin{tikzpicture}[font=\scriptsize, >={Stealth[length=3pt]}, x=1cm, y=1cm,
+\begin{tikzpicture}[font=\scriptsize, >={Stealth[length=3pt]}, x=1cm, y=0.8cm,
   lab/.style={anchor=east, align=right}]
   \node[anchor=west, font=\small\bfseries] at (-3.4,5.15) {(b) Stage 2: CRNN};
   \def\N{12}\def\dx{0.62}
@@ -310,285 +247,189 @@ encoder of the stage-2 CRNN (Fig.~\ref{fig:arch}b).
   \draw[decorate, decoration={brace, amplitude=2pt, mirror}] (\N*\dx+0.08,2.15) -- (\N*\dx+0.08,4.2)
        node[midway, right=2pt, align=left] {training: CTC loss\\sums over every\\alignment of the\\label sequence\\to the frames\\(no symbol boxes)};
 \end{tikzpicture}
-\caption{Architectures. (a) The stage-1 CNN (\res{CnnParams} parameters): four convolution blocks halve
-the image and double the channels; two fully connected layers give one of 160 classes. (b) The stage-2
-CRNN (\res{CrnnParams} parameters) on an illustrative line: the same four blocks (initialized from (a)) turn
-the line into a sequence of frames; the BiLSTM gives every frame context from the whole line; a class (or
-blank) is chosen per frame, and CTC decoding collapses the frame labels into the symbol sequence. Frame
-count shortened for the drawing.}
+\caption{(a) Stage-1 CNN (\res{CnnParams} parameters). (b) CRNN (\res{CrnnParams} parameters): the blocks
+of (a) turn a line into frames, the BiLSTM adds whole-line context, one class or blank is chosen per frame,
+and CTC decoding collapses them (fewer frames drawn than real).}
 \label{fig:arch}
 \end{figure}
+\textbf{Stage 1: CNN} (Fig.~\ref{fig:arch}a). Four blocks of $3{\times}3$ convolution, batch norm, ReLU and
+$2{\times}2$ max pooling (32, 64, 128, 256 channels), then FC~256 (dropout 0.3) and FC~160. Cross-entropy,
+Adam (learning rate $10^{-3}$, weight decay $10^{-4}$, batch 64), cosine schedule, 12 epochs, best validation
+epoch kept; size and learning rate from a 96-setting grid search. For handwriting it is fine-tuned on
+printed plus HASY images in half-and-half batches.
 
-\textbf{Stage 1: CNN} (Fig.~\ref{fig:arch}a, \res{CnnParams} parameters).
-\begin{itemize}
-  \item \emph{Layers:} four blocks of $3{\times}3$ convolution, batch normalization, ReLU and $2{\times}2$ max
-  pooling (channels $1{\to}32{\to}64{\to}128{\to}256$, image $32{\to}2$\,px), then FC~256 (dropout 0.3) and
-  FC~160.
-  \item \emph{Training:} cross-entropy, Adam (weight decay $10^{-4}$, learning rate $10^{-3}$, batch 64),
-  cosine schedule, 12 epochs, keeping the epoch with the best clean-validation accuracy. Size and learning
-  rate came from a 96-setting grid search (Appendix, Table~\ref{tab:tune}).
-  \item \emph{Handwriting:} fine-tuned on printed plus HASY images with class-balanced batches (half
-  printed, half handwritten).
-\end{itemize}
-
-\textbf{Stage 2: CRNN} (Fig.~\ref{fig:arch}b, \res{CrnnParams} parameters). The input is a whole line,
-$1{\times}48{\times}W$; the model never cuts it into symbols.
-\begin{itemize}
-  \item \emph{Encoder:} the stage-1 CNN's four convolution blocks, \emph{initialized with its trained
-  weights}. All four pools halve the height ($48{\to}3$); only the first $\log_2$\res{CrnnStride} also
-  halve the width. The line becomes $W/\res{CrnnStride}$ \emph{frames}, one per \res{CrnnStride} pixel
-  columns, each a $256{\times}3=768$-dimensional feature vector (a symbol is about 29\,px wide, so it covers
-  many frames).
-  \item \emph{Sequence model:} a \res{CrnnLayers}-layer bidirectional LSTM with \res{CrnnHidden} units per
-  direction. Every frame sees the whole line, which a per-symbol classifier cannot: its neighbours, and how
-  tall a symbol is compared with the others.
-  \item \emph{Output:} a linear layer gives 161 scores per frame (160 classes and the CTC \emph{blank}).
-  \item \emph{Loss and decoding:} CTC sums the probability of every alignment of the label sequence to the
-  frames, so only the label sequence is needed, no symbol boxes. At test time the best class per frame is
-  taken, repeats are merged and blanks dropped (greedy decoding).
-  \item \emph{Training:} Adam (learning rate \res{CrnnLr}, weight decay $10^{-4}$, batch 32), cosine schedule,
-  \res{CrnnEpochs} epochs, gradient clipping; the epoch with the lowest validation symbol error rate is kept
-  (\res{CrnnTrainMin} minutes on a single GPU).
-\end{itemize}
-
-\textbf{Tuning} (Appendix, Table~\ref{tab:tune2}, Fig.~\ref{fig:tune2}). Following the stage-1 protocol,
-\res{CrnnTuneN} settings were each trained for \res{CrnnTuneEpochs} epochs on \res{CrnnTuneFrac}\% of the
-training lines and compared on the validation equations: learning rate $\{3{\times}10^{-4}, 10^{-3},
-3{\times}10^{-3}\}$, LSTM width $\{64,128,256\}$, depth $\{1,2\}$ and frame stride $\{2,4,8\}$\,px.
-The learning rate mattered most: at $3{\times}10^{-4}$ the small
-models had barely left the early phase of CTC training in which every frame is blank (up to 98\% symbol
-errors), while at $3{\times}10^{-3}$ every setting stayed under 5\%. A wider LSTM was better in almost
-every case ($256>128>64$); a second layer gave no consistent gain; wide LSTMs did best with a 2 or 4\,px
-stride, small ones with 8\,px (fewer frames to carry). The best five settings lie
-within 0.1 points of each other, so the choice among them matters little.
+\textbf{Stage 2: CRNN} (Fig.~\ref{fig:arch}b). The input is a line, $1{\times}48{\times}W$. The encoder is
+the stage-1 CNN's four blocks, \emph{initialized with its weights}; all pools halve the height ($48{\to}3$),
+only the first halves the width, so the line becomes $W/2$ frames of $256{\times}3=768$ features. A
+bidirectional LSTM (\res{CrnnLayers} layer, \res{CrnnHidden} units per direction) gives every frame context
+from the whole line, and a linear layer gives 161 scores per frame (160 classes and the CTC \emph{blank}).
+The CTC loss sums over all alignments of the labels to the frames, so no symbol boxes are needed; decoding
+takes the best class per frame, merges repeats and drops blanks. Adam (learning rate \res{CrnnLr}, weight
+decay $10^{-4}$, batch 32), cosine schedule, \res{CrnnEpochs} epochs, gradient clipping, best validation
+epoch kept. These settings won a \res{CrnnTuneN}-setting search over learning rate, LSTM size and frame
+stride; the learning rate mattered most.
 
 % =====================================================================
-\section{Baseline Models}
+\section{Baseline Model}
 \vspace{-0.05in}
-
-\textbf{Stage 1: ANN.} The flattened image passes through FC layers $1024{\to}256{\to}128{\to}160$ with
-ReLU and dropout 0.3 (\res{AnnParams} parameters), with the same data, loss and training loop as the
-CNN. It has no spatial inductive bias, so the gap to the CNN shows what convolution adds.
-
-\textbf{Stage 2: segment, classify, fix with rules} (Fig.~\ref{fig:steps}). The proposal's pipeline; nothing
-in it is trained.
-\begin{enumerate}
-  \item \emph{Segment:} threshold the ink, find 8-connected components, and merge components that overlap
-  horizontally by half the narrower one (the dot of $i$, the bars of $=$, the parts of $\leq$ or $\div$);
-  order them left to right.
-  \item \emph{Classify} each segment with the stage-1 CNN, after the same normalization as the stage-1
-  images (crop, pad to a square, resize to 28\,px).
-  \item \emph{Rules} put back the line geometry that this rescaling removes. Per class, the median height,
-  width and bottom (relative to the baseline) are measured on the training equations; each equation's em
-  size and baseline are estimated from its confidently classified, unambiguous symbols.
-  \begin{itemize}
-    \item \emph{Size:} inside a near-identical group ($c/C$, $o/O/0/\circ$, $x/X/\times$, $./\cdot$, \dots)
-    only classes whose height and bottom match within \res{RulesZTol} robust standard deviations are
-    allowed; the CNN's best of those is kept.
-    \item \emph{Split:} a segment wider than \res{RulesSplitW}$\times$ its class's median width (touching
-    symbols) is cut at its emptiest column if both halves are classified more confidently.
-    \item \emph{Merge:} two adjacent $<$ (or $>$) closer than \res{RulesMergeGap}\,em become \cmd{ll}
-    (\cmd{gg}).
-  \end{itemize}
-\end{enumerate}
-The four thresholds were tuned on the validation equations (\res{RulesTuneN} settings, Appendix
-Table~\ref{tab:tunerules}); only the size tolerance and the split width changed the result.
+\textbf{Stage 1: ANN.} FC layers $1024{\to}256{\to}128{\to}160$ with ReLU and dropout 0.3 (\res{AnnParams}
+parameters), trained like the CNN.
+\textbf{Stage 2: segment, classify, fix} (Fig.~\ref{fig:steps}); nothing is trained.
+(1)~\emph{Segment}: threshold the ink, take 8-connected components, merge components that overlap
+horizontally by half the narrower one (the dot of $i$, the bars of $=$), order left to right.
+(2)~\emph{Classify} each crop with the stage-1 CNN after the stage-1 normalization.
+(3)~\emph{Rules} restore the geometry lost in rescaling, from per-class median sizes measured on the
+training equations and each line's size and baseline estimated from its confident symbols. \emph{Size:} in a near-identical group ($c/C$, $o/O/0/\circ$, $x/\times$, $./\cdot$) keep
+only classes whose height and bottom fit within \res{RulesZTol} robust standard deviations. \emph{Split:} cut
+a segment wider than \res{RulesSplitW}$\times$ its class's width at its emptiest column if both halves are
+more confident. \emph{Merge:} two $<$ closer than \res{RulesMergeGap}\,em become \cmd{ll}. The thresholds were
+tuned on the validation equations (\res{RulesTuneN} settings).
 
 \begin{figure}[h]
 \centering
-\maybefig{width=0.9\linewidth}{fig_stage2_steps}
-\caption{The stage-2 baseline on a validation equation. Cropping and rescaling hide that the third
-symbol is small, so the CNN reads $c$ as $C$ (red); the size rule compares its height with the line's other
-symbols and corrects it (green).}
+\maybefig{width=0.66\linewidth}{fig_stage2_steps}
+\caption{Baseline on a validation equation: rescaled alone, the small $c$ is read as $C$ (red); the size
+rule compares its height with the line and fixes it (green).}
 \label{fig:steps}
 \end{figure}
+\vspace{-0.1in}
 
 % =====================================================================
 \section{Quantitative Results}
 \vspace{-0.05in}
-
+Stage 1: top-1 accuracy. Stage 2: \emph{exact match} (whole equation right) and \emph{symbol accuracy}
+($1-$ edit distance / number of symbols), which shows how close wrong readings are.
 \begin{table}[h]
-\centering\small
-\caption{Stage 1, validation results (\%) on fonts / writers never used in training. Merged: a prediction
-in the true class's near-identical group counts as correct.}
-\label{tab:res}
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{lrrrrrr}
-\toprule
-& \multicolumn{3}{c}{Printed symbols} & \multicolumn{3}{c}{Handwritten symbols} \\
-\cmidrule(lr){2-4}\cmidrule(lr){5-7}
-Model & Acc & Merged & Aug. & Zero-shot & Fine-tuned & Merged \\
-\midrule
-ANN & \res{AnnValAcc} & \res{AnnValAccMerged} & \res{AnnValAugAcc} & \res{AnnHasyZeroAcc} & \res{AnnHasyFtAcc} & \res{AnnHasyFtAccMerged} \\
-CNN & \textbf{\res{CnnValAcc}} & \textbf{\res{CnnValAccMerged}} & \textbf{\res{CnnValAugAcc}} & \textbf{\res{CnnHasyZeroAcc}} & \textbf{\res{CnnHasyFtAcc}} & \textbf{\res{CnnHasyFtAccMerged}} \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\textbf{Stage 1} (Table~\ref{tab:res}). The CNN beats the ANN on every metric. On clean printed symbols
-both are near the ceiling (\res{CnnValAcc} vs.\ \res{AnnValAcc}\%, top-5 \res{CnnValTopFive}\%), so the gap
-shows under distortion (\res{CnnValAugAcc} vs.\ \res{AnnValAugAcc}\% on augmented copies) and on handwriting
-(\res{CnnHasyZeroAcc} vs.\ \res{AnnHasyZeroAcc}\% zero-shot). Fine-tuning raises handwriting accuracy to
-\res{CnnHasyFtAcc}\% while printed accuracy stays at \res{CnnHasyFtPrintedAcc}\%. Macro-F1 is within 2
-points of accuracy, so no small group of classes drives the results.
-
-\textbf{Stage 2} (Table~\ref{tab:eq}). Three metrics, from strict to lenient:
-\emph{exact match}, the whole equation right (the proposal's metric); \emph{exact (merged)}, the same but
-counting a near-identical substitute ($o$ for $\circ$) as right; and \emph{symbol accuracy}, $1-$ edit
-distance / number of symbols (insertions, deletions and substitutions all count).
-\begin{itemize}
-  \item \emph{Baseline: good parts, poor equations.} The segmenter cuts \res{SegValEqOk}\% of the equations
-  exactly and the CNN classifies the true symbol boxes with \res{EqBaseOracleAcc}\% accuracy, yet only
-  \res{EqBaseExact}\% of the equations come out entirely right: one error anywhere breaks an equation.
-  \item \emph{The rules help, mostly the size rule} (Table~\ref{tab:abl}): together they reach
-  \res{EqBaserulesExact}\%. The size rule alone gives most of the gain and leaves the merged metric unchanged,
-  as expected for a rule that only chooses inside near-identical groups; the merge rule repairs
-  \cmd{ll}/\cmd{gg}.
-  \item \emph{The CRNN is far better:} \res{EqCrnnExact}\% exact match and \res{EqCrnnSymAcc}\% symbol
-  accuracy. \todo{CRNNQUANT}
-\end{itemize}
-
-\begin{table}[h]
-\centering\small
+\centering\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{minipage}[t]{0.43\linewidth}
+  \centering
+  \captionof{table}{Stage 1 accuracy (\%). Hand.: handwritten test writers.}
+  \label{tab:res1}
+  \begin{tabular}{lrrrr}
+  \toprule
+  & \multicolumn{2}{c}{Printed} & \multicolumn{2}{c}{Hand.\ test} \\
+  \cmidrule(lr){2-3}\cmidrule(lr){4-5}
+  Model & Val & Test & 0-shot & Tuned \\
+  \midrule
+  ANN & \res{AnnValAcc} & \res{AnnTestAcc} & \res{AnnTestHasyAcc} & \res{AnnTestHasyFtAcc} \\
+  CNN & \textbf{\res{CnnValAcc}} & \textbf{\res{CnnTestAcc}} & \textbf{\res{CnnTestHasyAcc}} & \textbf{\res{CnnTestHasyFtAcc}} \\
+  \bottomrule
+  \end{tabular}
+\end{minipage}\hfill
 \begin{minipage}[t]{0.55\linewidth}
   \centering
-  \captionof{table}{Stage 2, validation equations (\res{EqValN} equations, unseen fonts), \%.}
-  \label{tab:eq}
-  \resizebox{\linewidth}{!}{\maybetab{stage2_table}}
-\end{minipage}\hfill
-\begin{minipage}[t]{0.42\linewidth}
-  \centering
-  \captionof{table}{Rule ablation (baseline, validation equations, \%).}
-  \label{tab:abl}
-  \resizebox{\linewidth}{!}{\maybetab{stage2_rules_ablation}}
+  \captionof{table}{Stage 2 (\%), \res{EqValN} validation and \res{EqTestN} test equations.}
+  \label{tab:res2}
+  \begin{tabular}{lrrrr}
+  \toprule
+  & \multicolumn{2}{c}{Exact match} & \multicolumn{2}{c}{Symbol acc.} \\
+  \cmidrule(lr){2-3}\cmidrule(lr){4-5}
+  Method & Val & Test & Val & Test \\
+  \midrule
+  Segment + CNN & \res{EqBaseExact} & \res{EqTestBaseExact} & \res{EqBaseSymAcc} & \res{EqTestBaseSymAcc} \\
+  \;+ rules (baseline) & \res{EqBaserulesExact} & \res{EqTestBaserulesExact} & \res{EqBaserulesSymAcc} & \res{EqTestBaserulesSymAcc} \\
+  CRNN & \textbf{\res{EqCrnnExact}} & \textbf{\res{EqTestCrnnExact}} & \textbf{\res{EqCrnnSymAcc}} & \textbf{\res{EqTestCrnnSymAcc}} \\
+  \;random init & \res{EqCrnnscratchExact} & \res{EqTestCrnnscratchExact} & \res{EqCrnnscratchSymAcc} & \res{EqTestCrnnscratchSymAcc} \\
+  \bottomrule
+  \end{tabular}
 \end{minipage}
 \end{table}
-
-\begin{figure}[h]
-\centering
-\maybefig{width=0.49\linewidth}{fig_curves}\hfill
-\IfFileExists{../figures/fig_crnn_curves.png}{\includegraphics[width=0.49\linewidth]{fig_crnn_curves.png}}{\TBD[: fig\_crnn\_curves]}
-\caption{Learning curves. Left: stage-1 ANN and CNN (dashed: augmented training images; solid: clean
-validation images). Right: CRNN, symbol error rate and CTC loss per epoch (training lines vs.\ validation
-equations).}
-\label{fig:curves}
-\end{figure}
+\vspace{-0.1in}
+\begin{itemize}
+  \item \textbf{Stage 1.} The CNN beats the ANN everywhere, most on distorted images (\res{CnnValAugAcc}
+  vs.\ \res{AnnValAugAcc}\%) and handwriting.
+  \item \textbf{Stage 2 baseline: good parts, poor equations.} Segmentation is right for \res{SegValEqOk}\% of
+  the equations and the CNN classifies the true symbol boxes with \res{EqBaseOracleAcc}\% accuracy, yet only
+  \res{EqBaseExact}\% of equations are fully right. The rules raise this to \res{EqBaserulesExact}\%; the size
+  rule alone gives most of the gain.
+  \item \textbf{CRNN.} \res{EqCrnnExact}\% exact match, with 7$\times$ fewer symbol errors than the baseline
+  (2$\times$ on test). The stage-1 start reaches 0.9\% validation symbol error after one epoch (7.3\% from
+  random weights), but both end level.
+\end{itemize}
 
 % =====================================================================
 \section{Qualitative Results}
 \vspace{-0.05in}
-
-\textbf{Stage 1.} Most printed errors are look-alike pairs that differ only in size, which cropping
-removes: $s\to S$, ${\cdot}\leftrightarrow.$, $c\to C$, and the unmerged $Y/\Upsilon$ (Table~\ref{tab:conf}).
-On handwriting, 31\% of the fine-tuned CNN's errors fall inside a near-identical group; the most frequent
-others ($\pi\to\Pi$, $\alpha\to\propto$, $U\to\cup$, $g\to9$) are pairs that writers draw alike
-(Table~\ref{tab:hconf}).
-
-\textbf{Stage 2: the baseline} (Fig.~\ref{fig:compare}, \ref{fig:length}). Before the rules, the errors are
-size-only pairs that the CNN cannot see ($c\to C$, $x\to\times$, $o\to\circ$), segmentation failures
-(\cmd{ll} read as $<\,<$, touching letters read as one symbol) and plain confusions ($Y\to\Upsilon$).
-After the rules, one symbol dominates: the \emph{comma}. Rescaled to 28\,px on its own, a comma looks like
-$f$ or $/$, and since it shares no near-identical group with them, no rule catches it.
-\res{RulesCommaWrong} of the \res{RulesWrong} equations the baseline still gets wrong contain a misread comma
-(\res{CommaEqs} equations contain one). This, rather than length, shapes Fig.~\ref{fig:length}: exact match
-does not fall steadily with length, and its dip at 7--9 symbols comes from short statements with commas
-(sets, intervals, quantifiers).
-
-\textbf{Stage 2: the CRNN} (Fig.~\ref{fig:frames}). \todo{CRNNQUAL}
-
+Fig.~\ref{fig:compare} shows the first validation equations that any method reads wrong (not hand-picked).
+\begin{itemize}
+  \item \textbf{Baseline.} Without rules it confuses size-only pairs ($c/C$, $\cdot/.$) and splits \cmd{ll}
+  into $<\,<$. With rules, the \emph{comma} dominates on the validation fonts: rescaled alone, it looks like
+  $f$ or $/$, and no rule catches it (\res{RulesCommaWrong} of \res{RulesWrong} wrong equations).
+  \item \textbf{CRNN.} It fires on one frame per symbol and outputs blank elsewhere (Fig.~\ref{fig:frames}), so
+  it never decides where a symbol begins or ends, and never got an equation's length wrong on validation.
+  Its errors are look-alikes that context cannot settle, mostly $Y\to\Upsilon$.
+\end{itemize}
 \begin{figure}[h]
 \centering
-\begin{minipage}[b]{0.38\linewidth}
-  \centering
-  \maybefig{width=\linewidth}{fig_stage2_length}
-  \caption{Exact match by equation length (validation; number of equations in brackets).}
-  \label{fig:length}
-\end{minipage}\hfill
-\begin{minipage}[b]{0.59\linewidth}
+\begin{minipage}[b]{0.47\linewidth}
   \centering
   \maybefig{width=\linewidth}{fig_stage2_compare}
-  \caption{Validation equations that at least one method reads wrong (green: whole equation right, red:
-  wrong).}
+  \caption{Readings of three methods (green: equation right, red: wrong).}
   \label{fig:compare}
+\end{minipage}\hfill
+\begin{minipage}[b]{0.45\linewidth}
+  \centering
+  \maybefig{width=\linewidth}{fig_stage2_frames}
+  \caption{CRNN: best class per frame (blue; grey: blank) and where it fires on the line.}
+  \label{fig:frames}
+  \vspace{1mm}
+  \maybefig{width=0.72\linewidth}{fig_stage2_length_test}
+  \caption{Test exact match by equation length.}
+  \label{fig:length}
 \end{minipage}
-\end{figure}
-
-\begin{figure}[h]
-\centering
-\maybefig{width=\linewidth}{fig_stage2_frames}
-\caption{How the CRNN reads a validation line: the best class of every frame (blue spans, with the class
-below; grey: blank) and, above, where each non-blank span falls on the image. CTC decoding merges repeats
-and drops blanks.}
-\label{fig:frames}
 \end{figure}
 
 % =====================================================================
 \section{Evaluation on New Data}
 \vspace{-0.05in}
-
-All models and settings were fixed on validation data before the test data was used, once. \textbf{Stage 1}
-(Table~\ref{tab:test}): the 4 test fonts include two sans-serif math fonts and a Computer-Modern-like one,
-unlike any training or validation family; the CNN reaches \res{CnnTestAcc}\% (\res{CnnTestAccMerged}\%
-merged), below its \res{CnnValAcc}\% on the Palatino-like validation fonts, i.e.\ the validation fonts were
-easier than a typical new font. On the \res{HasySplitTestWriters} handwritten test writers the fine-tuned
-CNN reaches \res{CnnTestHasyFtAcc}\%.
-
-\textbf{Stage 2} (Table~\ref{tab:test2}): \res{EqTestN} new equations in the 4 test fonts.
-The CRNN reaches \res{EqTestCrnnExact}\% exact match (baseline with rules: \res{EqTestBaserulesExact}\%).
-\todo{discuss after running the --test evaluation once.}
-
-\begin{table}[h]
-\centering\small
-\caption{Stage 1, test results (\%): printed test fonts and handwritten test writers (ft: fine-tuned).}
-\label{tab:test}
-\resizebox{\linewidth}{!}{\maybetab{test_table}}
-\end{table}
-\vspace{-0.1in}
-\begin{table}[h]
-\centering\small
-\caption{Stage 2, test equations (\res{EqTestN} equations in the 4 test fonts), \%.}
-\label{tab:test2}
-\maybetab{stage2_table_test}
-\end{table}
+The test data never influenced any choice and was used once, after everything was fixed: 4 printed fonts
+from families absent from training and validation (two sans-serif), \res{HasySplitTestWriters} new writers,
+and \res{EqTestN} new equations in the test fonts.
+\begin{itemize}
+  \item \textbf{Stage 1.} The CNN reaches \res{CnnTestAcc}\% on the test fonts (\res{CnnTestAccMerged}\% if
+  near-identical classes count) and \res{CnnTestHasyFtAcc}\% on the new writers after fine-tuning.
+  \item \textbf{Stage 2.} The CRNN reads \res{EqTestCrnnExact}\% of test equations exactly
+  (\res{EqTestCrnnscratchExact}\% from random weights) against \res{EqTestBaserulesExact}\% for the baseline.
+  The drop from validation comes from the sans-serif fonts, where $l/|$, $U/\cup$, $V/\vee$ look alike: the
+  CRNN reads 92.5\% of equations exactly in the serif test fonts and 72.9\% in the sans-serif ones (baseline:
+  88.5 and 53.0\%). With length, the baseline without rules falls from 74\% to 35\%, the CRNN only from 88\%
+  to 72\% (Fig.~\ref{fig:length}).
+\end{itemize}
 
 % =====================================================================
 \section{Discussion}
 \vspace{-0.05in}
-
-\textbf{Stage 1.} A CNN with 0.7M parameters recognizes printed symbols in unseen fonts almost perfectly
-once look-alike groups are merged; what remains are pairs that differ only in size, which a symbol cropped
-and rescaled alone cannot show. Handwriting is the real domain gap: \res{CnnHasyZeroAcc}\% zero-shot, and
-fine-tuning closes only part of it.
-
-\textbf{Stage 2.} The comparison is the most interesting result. The baseline is built from parts that are
-each about 95\% right (segmentation, per-symbol classification), and over an equation of about 11 symbols
-their errors compound, so exact match is low. Hand-written rules recover a good part of the gap, but each
-rule fixes one known failure and needs thresholds. The CRNN learns the same cues (relative size, height on
-the line, multi-part symbols) from data, and because it never cuts the line, segmentation errors cannot
-happen. Reusing the stage-1 CNN as its encoder shows that the symbol features transfer to whole lines.
-\todo{final numbers and limits: flat equations only; synthetic, clean renders; greedy decoding.}
+\begin{itemize}
+  \item \textbf{Learned context beats hand-written rules.} The baseline chains steps that are each about
+  95\% right, so its errors compound; each rule fixes one known failure, yet the comma slipped through. The
+  CRNN learns the same cues (relative size, height) from data and, never cutting the line, cannot mis-segment.
+  \item \textbf{Reusing the stage-1 CNN only speeds up training:} with 20k lines the CRNN learns equally
+  good features from scratch; reuse should matter more with scarce data.
+  \item \textbf{The validation fonts hid the main weakness.} All three are serif, so only the test set
+  revealed the sans-serif failures; the font-family split exposed this instead of inflating the scores.
+  Short tuning runs also could not separate the top settings (within 0.1 points).
+  \item \textbf{Limits.} Flat, clean, synthetic equations; 160 classes. Next: sans-serif and handwritten
+  training equations, and 2-D structure with an attention decoder~\cite{im2latex}.
+\end{itemize}
 
 % =====================================================================
 \section{Ethical Considerations}
 \vspace{-0.05in}
-
-Rendered data contains no personal information; the fonts are free licenses from CTAN and HASYv2 is used
-under its license with attribution. Models trained on few fonts or writing styles perform worse on unfamiliar
-ones: for handwriting this means lower accuracy for writers whose conventions differ from the training
-population or who have motor impairments. A closed-set classifier also confidently mislabels symbols outside
-its 160 classes, and some glyphs are ambiguous without context ($o/0/O$), so a tool built on it should show
-its top suggestions and let the user choose, rather than silently insert a command.
+The data holds no personal information (free fonts; HASYv2 under its license). Models trained on few styles
+do worse on unfamiliar ones (see the sans-serif fonts): for handwriting, writers with unusual habits or motor
+impairments get worse results. A closed-set model also confidently mislabels unknown symbols, so a tool
+should offer its top suggestions, not insert commands silently.
 
 % =====================================================================
 \section{Project Difficulty and Quality}
 \vspace{-0.05in}
+All data was built here (family-split fonts with a leak check, writer-split HASYv2, an equation grammar).
+Four models in two stages, including a CTC sequence model beyond the labs, compared with a classical
+pipeline on identical images. Without symbol boxes, the CRNN reads over four in five unseen-font equations
+exactly. \emph{AI usage:} Claude (Anthropic) helped write code
+and edit this report; I chose the project, splits and experiments, and checked every result.
 
-\todo{Summarize: all data generated from scratch (18 fonts, family-level split with a leak check, a
-grammar for equations, line augmentation); handwriting via a writer-disjoint HASY split; two stages and four
-models; a learned sequence model (CRNN + CTC) beyond the course labs, compared to a classical pipeline on the
-same images; every number in this report regenerated by scripts.}
-
-\newpage
 \begin{thebibliography}{9}\small
 \bibitem{detexify} D.~Kirsch. Detexify \LaTeX{} handwritten symbol recognition. \url{https://detexify.kirelabs.org}. Accessed Nov.~2026.
 \bibitem{im2latex} Y.~Deng, A.~Kanervisto, J.~Ling, and A.~M.~Rush. Image-to-markup generation with coarse-to-fine attention. In \emph{ICML}, 2017.
@@ -603,73 +444,5 @@ same images; every number in this report regenerated by scripts.}
 \bibitem{hasy} M.~Thoma. The HASYv2 dataset. arXiv:1701.08380, 2017.
 \bibitem{pytorch} A.~Paszke et al. PyTorch: An imperative style, high-performance deep learning library. In \emph{NeurIPS}, 2019.
 \end{thebibliography}
-
-% =====================================================================
-\appendix
-\section{Appendix}
-
-\textbf{Near-identical groups} (used only for the ``merged'' metrics):
-{\small\inputif{near_identical}}
-
-\begin{table}[h]
-\centering\small
-\begin{minipage}[t]{0.44\linewidth}
-  \centering
-  \captionof{table}{Most frequent CNN confusions on the printed validation fonts (count / images of the
-  true class), with the ANN's count for the same pair.}
-  \label{tab:conf}
-  \maybetab{confusions_table}
-\end{minipage}\hfill
-\begin{minipage}[t]{0.52\linewidth}
-  \centering
-  \captionof{table}{Most frequent errors of the fine-tuned CNN on the handwritten validation writers.}
-  \label{tab:hconf}
-  \maybetab{hasy_confusions_table}
-\end{minipage}
-\end{table}
-
-\begin{table}[h]
-\centering\small
-\caption{Stage-1 hyperparameter search, best 5 settings per model (6 epochs on 30\% of the training
-images). Selected setting in bold.}
-\label{tab:tune}
-\resizebox{\linewidth}{!}{\maybetab{tuning_table}}
-\end{table}
-
-\begin{table}[h]
-\centering\small
-\begin{minipage}[t]{0.6\linewidth}
-  \centering
-  \captionof{table}{CRNN search, best 5 of \res{CrnnTuneN} settings (\res{CrnnTuneEpochs} epochs on
-  \res{CrnnTuneFrac}\% of the training lines, stage-1 initialization). Val symbol acc: $1-$ symbol error rate
-  on the validation equations.}
-  \label{tab:tune2}
-  \resizebox{\linewidth}{!}{\maybetab{stage2_tuning_table}}
-\end{minipage}\hfill
-\begin{minipage}[t]{0.37\linewidth}
-  \centering
-  \captionof{table}{Rule thresholds, best 5 of \res{RulesTuneN} settings (validation exact match; ties
-  broken toward the defaults).}
-  \label{tab:tunerules}
-  \resizebox{\linewidth}{!}{\maybetab{stage2_rules_tuning_table}}
-\end{minipage}
-\end{table}
-
-\begin{figure}[h]
-\centering
-\maybefig{width=\linewidth}{fig_stage2_tuning}
-\caption{CRNN search: best validation symbol error rate of all \res{CrnnTuneN} settings (log scale), one
-panel per learning rate. Colour: LSTM width; solid / dashed: 1 / 2 LSTM layers.}
-\label{fig:tune2}
-\end{figure}
-
-\textbf{AI usage.} I used Claude (Anthropic) as a coding and writing assistant. It helped implement
-parts of the code, in particular the data generation (font rendering, augmentation, HASYv2 conversion,
-equation grammar and line augmentation), the stage-2 segmentation rules and CRNN pipeline, the evaluation
-and plotting helpers, and it wrote most of the code comments; it also helped draft and edit this report. The
-model and training-loop code (\texttt{models.py}, \texttt{train\_loop.py}: \texttt{train\_net},
-\texttt{evaluate}, \texttt{get\_model\_name}, \texttt{plot\_training\_curve}) follows the APS360 lab templates
-(Lab~3). I chose the project, the classes, the data splits and the experiments, and I ran and checked every
-result reported here.
 
 \end{document}

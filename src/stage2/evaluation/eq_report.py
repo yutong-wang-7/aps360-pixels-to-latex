@@ -78,7 +78,7 @@ def fig_preds(data, rows, preds, names, out, name="fig_stage2_preds", n=5):
     import matplotlib.pyplot as plt
     from plotting import GREEN, RED, save
     pick = rows[:n]
-    fig, axes = plt.subplots(len(pick), 1, figsize=(6.4, (0.5 + 0.12 * (len(preds) + 1)) * len(pick)))
+    fig, axes = plt.subplots(len(pick), 1, figsize=(6.4, (0.42 + 0.11 * (len(preds) + 1)) * len(pick)))
     for i, (ax, r) in enumerate(zip(np.atleast_1d(axes), pick)):
         ax.imshow(255 - load_ink(eq_root(data) / r["file"]), cmap="gray", vmin=0, vmax=255)
         ax.set_xticks([]); ax.set_yticks([])
@@ -88,7 +88,7 @@ def fig_preds(data, rows, preds, names, out, name="fig_stage2_preds", n=5):
             ax.annotate(f"{label}: " + " ".join(names[c] for c in seq), (0, 0), xycoords="axes fraction",
                         xytext=(0, -2 - 7 * k), textcoords="offset points", va="top", fontsize=5.5,
                         family="monospace", color=color)
-    fig.tight_layout(pad=0.2, h_pad=0.6 + 0.75 * len(lines))
+    fig.tight_layout(pad=0.2, h_pad=0.2 + 0.62 * len(lines))
     save(fig, Path(out), name)
 
 
@@ -131,7 +131,7 @@ def save_preds(results, split, key, pred):
     path.write_text(json.dumps(allp), encoding="utf-8")
 
 
-def fig_compare(data, results, figures, split, rows, names, n=5):
+def fig_compare(data, results, figures, split, rows, names, n=3):
     """fig_stage2_compare: the first n equations that at least one method reads wrong, with the
     reading of the baseline (no rules / rules) and the CRNN, if all three have been run."""
     path = stage2_results(results) / f"preds_{split}.json"

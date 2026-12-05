@@ -157,8 +157,10 @@ def fig_frames(net, lines, mean, std, names, out, name="fig_stage2_frames", max_
     T, s = int(net.frames(widths)[0]), net.stride
     best = best[:T]
     img = lines[0][i]
-    fig, (a0, a1) = plt.subplots(2, 1, figsize=(6.4, 1.55), sharex=True, gridspec_kw=dict(height_ratios=[3, 1.1], hspace=0.08))
-    a0.imshow(255 - img, cmap="gray", vmin=0, vmax=255, aspect="equal")
+    h_img = 3.1 * img.shape[0] / img.shape[1]                       # image height (in) at its aspect ratio
+    fig, (a0, a1) = plt.subplots(2, 1, figsize=(3.2, h_img + 0.32), sharex=True,
+                                 gridspec_kw=dict(height_ratios=[h_img, 0.12], hspace=0.05))
+    a0.imshow(255 - img, cmap="gray", vmin=0, vmax=255, aspect="auto")
     a0.set_yticks([]); a0.tick_params(labelbottom=False)
     starts = np.r_[0, np.flatnonzero(best[1:] != best[:-1]) + 1]
     for t0, t1 in zip(starts, np.r_[starts[1:], T]):
@@ -168,16 +170,13 @@ def fig_frames(net, lines, mean, std, names, out, name="fig_stage2_frames", max_
         if not blank:
             xc = (t0 + t1) * s / 2
             a0.axvline(xc, color=BLUE, lw=0.6, alpha=0.6)
-            a1.text(xc, -0.25, names[c], ha="center", va="top", fontsize=5.5, family="monospace")
+            a1.text(xc, -0.5, names[c], ha="center", va="top", fontsize=6, family="monospace")
     a1.set_ylim(0, 1); a1.set_yticks([]); a1.set_xlim(0, img.shape[1])
     a1.set_xticks([])
     for a in (a0, a1):
         for sp in a.spines.values():
             sp.set_visible(False)
-    out_seq = [c for k, c in enumerate(best) if c != net.blank and (k == 0 or c != best[k - 1])]  # = greedy_decode
-    a0.set_title(f"{T} frames ({s} px each), best class per frame (blue; grey = blank)  "
-                 f"→  CTC output: " + " ".join(names[c] for c in out_seq), fontsize=6.5, loc="left")
-    fig.subplots_adjust(left=0.01, right=0.99, top=0.86, bottom=0.2)
+    fig.subplots_adjust(left=0.01, right=0.99, top=0.99, bottom=0.17)
     save(fig, Path(out), name)
 
 
