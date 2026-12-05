@@ -24,7 +24,7 @@ import numpy as np
 
 plt.rcParams.update({"font.size": 8, "font.family": "DejaVu Sans", "savefig.dpi": 300})
 COLOR = {"ann": "#7a5c00", "cnn": "#1f4e79"}
-NAME = {"ann": "ANN (baseline)", "cnn": "CNN (primary)"}
+NAME = {"ann": "ANN (baseline)", "cnn": "CNN (primary)", "crnn": "CRNN (stage 2)", "rules": "Rules (stage 2)"}
 GREEN, RED = "#2e7d32", "#8b1e3f"
 
 
@@ -126,12 +126,13 @@ def fig_hasy(info, preds, names, out, n=18):
 # the tuning table and figure show only the best TOP_K settings per model
 TOP_K = 5
 SHORT = dict(learning_rate="lr", batch_size="bs", num_layers="layers", channels="ch",
-             hidden_units="hidden", hidden1="hidden")
+             hidden_units="hidden", hidden1="hidden", rnn_hidden="lstm", rnn_layers="lstm layers",
+             width_pools="width pools", z_tol="z", split_w="split w", merge_gap="gap", conf_ref="conf")
 
 
 def top_runs(runs, k=TOP_K):
     """The k tuning runs with the lowest score (mean val error), best first."""
-    return sorted(runs, key=lambda r: r.get("score", r["best_val_err"]))[:k]
+    return sorted(runs, key=lambda r: r["score"] if "score" in r else r["best_val_err"])[:k]
 
 
 def short_config(config):
@@ -139,9 +140,10 @@ def short_config(config):
     return ", ".join(f"{SHORT.get(k, k)} {v:g}" for k, v in config.items())
 
 
-def fig_tuning(grid, out):
+def fig_tuning(grid, out, fname="fig_tuning", ylabel="val accuracy (%)"):
     """Printed validation accuracy per epoch for the best TOP_K settings of the search
-    (one panel per model; the selected setting, lowest mean val error, is drawn thick)."""
+    (one panel per model; the selected setting, lowest mean val error, is drawn thick).
+    Stage 2 passes its own file name and y label."""
     models = list(grid)
     fig, axes = plt.subplots(1, len(models), figsize=(3.3 * len(models), 2.2), squeeze=False)
     for ax, name in zip(axes[0], models):
@@ -155,6 +157,6 @@ def fig_tuning(grid, out):
         ax.set_xlabel("epoch")
         ax.spines[["top", "right"]].set_visible(False)
         ax.legend(frameon=False, fontsize=5)
-    axes[0][0].set_ylabel("val accuracy (%)")
+    axes[0][0].set_ylabel(ylabel)
     fig.tight_layout()
-    save(fig, out, "fig_tuning")
+    save(fig, out, fname)

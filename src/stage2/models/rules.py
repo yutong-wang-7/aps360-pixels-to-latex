@@ -28,6 +28,8 @@ neighbours that touch. The rules use the line's geometry to fix these:
             deviations) are allowed; among them the CNN's best is taken (if none match, the
             closest one).
   3 merge   Two neighbouring < (or >) closer than MERGE_GAP em are one \ll (\gg).
+The thresholds in PARAMS (conf_ref, split_w, z_tol, merge_gap) are tuned on the validation
+equations by training/tune_rules.py; apply_rules takes the tuned values as params.
 """
 import numpy as np
 
@@ -41,6 +43,7 @@ SPLIT_MARGIN = 0.2   # cut only between 20 % and 80 % of the segment's width
 Z_TOL = 3.0          # size rule: allowed deviation in robust standard deviations
 SD_FLOOR = 0.03      # smallest standard deviation (em) of a class's height / bottom
 MERGE_GAP = 0.25     # merge rule: largest gap (em) between the two chevrons of \ll / \gg
+PARAMS = dict(conf_ref=CONF_REF, split_w=SPLIT_W, z_tol=Z_TOL, merge_gap=MERGE_GAP)   # tunable
 
 
 def fit_geometry(rows, K):
@@ -73,7 +76,7 @@ def groups_of(names):
     return out
 
 
-def line_ref(segs, geo, grouped):
+def line_ref(segs, geo, grouped, conf_ref=CONF_REF):
     """(em, baseline y) of one equation from its reference symbols, or None if it has none."""
     def estimate(min_conf):
         em, base = [], []
@@ -84,7 +87,7 @@ def line_ref(segs, geo, grouped):
                 e = (y1 - y0) / geo["h"][c]
                 em.append(e); base.append(y1 - geo["b"][c] * e)
         return (float(np.median(em)), float(np.median(base))) if em else None
-    return estimate(CONF_REF) or estimate(0.0)
+    return estimate(conf_ref) or estimate(0.0)
 
 
 def ink_box(a):
@@ -121,22 +124,23 @@ def split_segment(s, classify, depth=2):
     return [q for n in new for q in split_segment(n, classify, depth - 1)]
 
 
-def apply_rules(segs, geo, names, classify, rules=RULES):
+def apply_rules(segs, geo, names, classify, rules=RULES, params=None):
     """segs: segments of one equation, left to right, each a dict with crop (uint8 ink of the
     segment only), box, logp (CNN log-probabilities). classify(list of crops) -> log-probs.
-    Returns the class-id sequence after the chosen rules."""
+    params: thresholds overriding PARAMS. Returns the class-id sequence after the chosen rules."""
+    P = dict(PARAMS, **(params or {}))
     segs = [make_seg(s["crop"], s["box"], s["logp"]) for s in segs]
     grouped = groups_of(names)
-    ref = line_ref(segs, geo, grouped)
+    ref = line_ref(segs, geo, grouped, P["conf_ref"])
 
     if "split" in rules and ref is not None:
         em = ref[0]
         out = []
         for s in segs:
-            too_wide = (s["box"][2] - s["box"][0]) / em > SPLIT_W * geo["w"][s["cls"]] + 0.1
+            too_wide = (s["box"][2] - s["box"][0]) / em > P["split_w"] * geo["w"][s["cls"]] + 0.1
             out += split_segment(s, classify) if too_wide else [s]
         segs = out
-        ref = line_ref(segs, geo, grouped)
+        ref = line_ref(segs, geo, grouped, P["conf_ref"])
 
     seq = [s["cls"] for s in segs]
     if "size" in rules and ref is not None:
@@ -149,7 +153,7 @@ def apply_rules(segs, geo, names, classify, rules=RULES):
             cand = [k for k in grouped[s["cls"]] if geo["n"][k] > 0]
             z = np.array([max(abs(h - geo["h"][k]) / geo["sh"][k], abs(b - geo["b"][k]) / geo["sb"][k])
                           for k in cand])
-            ok = [k for k, zk in zip(cand, z) if zk <= Z_TOL]
+            ok = [k for k, zk in zip(cand, z) if zk <= P["z_tol"]]
             seq[i] = max(ok, key=lambda k: s["logp"][k]) if ok else cand[int(z.argmin())]
 
     if "merge" in rules:
@@ -159,7 +163,7 @@ def apply_rules(segs, geo, names, classify, rules=RULES):
             t = names[seq[i]]
             if i + 1 < len(seq) and t in pairs and names[seq[i + 1]] == t and pairs[t] in names:
                 scale = ref[0] if ref is not None else max(boxes[i][3] - boxes[i][1], 1) / 0.5
-                if boxes[i + 1][0] - boxes[i][2] < MERGE_GAP * scale:
+                if boxes[i + 1][0] - boxes[i][2] < P["merge_gap"] * scale:
                     out.append(names.index(pairs[t])); i += 2
                     continue
             out.append(seq[i]); i += 1

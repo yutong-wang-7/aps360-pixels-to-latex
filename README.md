@@ -69,6 +69,8 @@ src/
       crnn.py              sequential: stage-1 CNN conv blocks (weights loaded) -> BiLSTM -> CTC
     training/
       lines.py             variable-width line batches
+      tune_rules.py        grid search over the baseline's rule thresholds (validation exact match)
+      tune_crnn.py         grid search over the CRNN's learning rate, LSTM width / depth, frame stride
       train_crnn.py        train the CRNN with CTC (--init stage1 | scratch), then evaluate it
     evaluation/
       eq_metrics.py        edit distance, symbol acc, exact match (both methods)
@@ -156,16 +158,24 @@ Needs the stage-1 data and CNN (`make_dataset.py`, `train.py`). Both methods are
 ```bash
 python src/stage2/datagen/make_equations.py              # S1: 2000 / 500 / 500 equations with symbol boxes (~20 s)
 python src/stage2/evaluation/segment_check.py            # optional: segmentation check (no PyTorch needed)
+python src/stage2/training/tune_rules.py                 # optional: 225 rule-threshold settings (~1 min)
 python src/stage2/evaluation/evaluate_baseline.py        # baseline: segment -> stage-1 CNN -> rules (~30 s)
 python src/stage2/datagen/make_lines.py                  # S2: line images for the CRNN (~2 min)
-python src/stage2/training/train_crnn.py                 # CRNN from the stage-1 CNN (GPU)
+python src/stage2/training/tune_crnn.py                  # optional: 54 CRNN settings, 8 epochs on 30 % (~70 min, GPU)
+python src/stage2/training/train_crnn.py                 # CRNN from the stage-1 CNN, tuned settings (GPU)
 python src/stage2/training/train_crnn.py --init scratch  # same model, random init (ablation)
 ```
+The tuned settings (`results/stage2/tuning/best_{rules,crnn}.json`) are picked up automatically (`--no-tuned`
+ignores them). Final evaluation, once: add `--test` to `evaluate_baseline.py` and to `train_crnn.py --load`.
 Results go to `results/stage2/` (`methods_<split>.json` collects every method); the report reads
 `figures/stage2_table.tex` and `figures/stage2_macros.tex` (`\EqBaseExact`, `\EqBaserulesExact`, `\EqCrnnExact`, ...).
+Figures: `fig_stage2_steps` (the baseline step by step, from `evaluate_baseline.py`), `fig_stage2_frames` (the
+CRNN's per-frame output, from `train_crnn.py`), `fig_stage2_compare` and `fig_stage2_length` (all three methods,
+written by whichever script runs last), `fig_stage2_tuning` (`tune_crnn.py`; `--plot-only` redraws it and the
+table from the saved grid without training).
 
 ## Report
-`report/progress_report.tex` (course template) reads every number from `figures/*_macros.tex` and every
+`report/final_report.tex` and `report/progress_report.tex` (course template) reads every number from `figures/*_macros.tex` and every
 table from `figures/*.tex`, so re-running the scripts updates it; compile from inside `report/`.
 
 ## AI usage

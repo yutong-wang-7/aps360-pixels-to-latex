@@ -17,10 +17,11 @@ sequence alone, without symbol boxes.
 
   encoder  the stage-1 CNN's conv blocks (conv 3x3 -> batch norm -> ReLU -> max pool), built
            by models.build_model with the same size, so the stage-1 weights can be loaded.
-           The first WIDTH_POOLS pools halve height and width, the others only the height:
-           48 x W -> (48 / 2^layers) x W/4, i.e. one frame per 4 pixel columns.
-  sequence the frame's features (channels x remaining height) -> 2-layer bidirectional LSTM,
-           so each frame sees the whole line (context: neighbours, relative size).
+           The first width_pools pools halve height and width, the others only the height:
+           48 x W -> (48 / 2^layers) x W / 2^width_pools, e.g. one frame per 4 pixel columns.
+  sequence the frame's features (channels x remaining height) -> rnn_layers bidirectional LSTM
+           layers, so each frame sees the whole line (context: neighbours, relative size).
+Structure (rnn_hidden, rnn_layers, width_pools) and learning rate: training/tune_crnn.py.
   output   linear -> K + 1 scores per frame (the K classes + the CTC "blank"), log-softmax.
   decoding greedy: best class per frame, merge repeats, drop blanks.
 """
@@ -36,11 +37,12 @@ from make_lines import LINE_H
 from models import build_model
 from train_loop import device
 
-WIDTH_POOLS = 2      # pools that also halve the width (frame stride 2^WIDTH_POOLS = 4 px)
+DEFAULTS = dict(rnn_hidden=128, rnn_layers=2, width_pools=2, dropout=0.3)   # before tuning
 
 
 class CRNN(nn.Module):
-    def __init__(self, num_classes, cnn_config=None, rnn_hidden=128, rnn_layers=2, dropout=0.3):
+    def __init__(self, num_classes, cnn_config=None, rnn_hidden=128, rnn_layers=2, width_pools=2,
+                 dropout=0.3):
         super(CRNN, self).__init__()
         self.name = "crnn"
         cnn, cfg = build_model("cnn", num_classes, cnn_config)      # stage-1 CNN; its FC layers are not used
@@ -49,7 +51,9 @@ class CRNN(nn.Module):
         for i in range(1, L + 1):                                   # same names as the stage-1 CNN
             setattr(self, f"conv{i}", getattr(cnn, f"conv{i}"))
             setattr(self, f"bn{i}", getattr(cnn, f"bn{i}"))
-        self.pools = nn.ModuleList([nn.MaxPool2d(2, 2) if i < WIDTH_POOLS else nn.MaxPool2d((2, 1), (2, 1))
+        assert 0 <= width_pools <= L
+        self.width_pools = width_pools
+        self.pools = nn.ModuleList([nn.MaxPool2d(2, 2) if i < width_pools else nn.MaxPool2d((2, 1), (2, 1))
                                     for i in range(L)])
         h = LINE_H // 2 ** L
         assert h >= 1, f"{L} conv blocks shrink a {LINE_H}-px line to nothing"
@@ -59,11 +63,11 @@ class CRNN(nn.Module):
                            dropout=dropout if rnn_layers > 1 else 0)
         self.fc = nn.Linear(2 * rnn_hidden, num_classes + 1)
         self.blank = num_classes                                    # CTC blank = last index
-        self.stride = 2 ** WIDTH_POOLS
+        self.stride = 2 ** width_pools
 
     def frames(self, widths):
         """Number of output frames for lines of the given pixel widths."""
-        for _ in range(WIDTH_POOLS):
+        for _ in range(self.width_pools):
             widths = widths // 2
         return widths
 

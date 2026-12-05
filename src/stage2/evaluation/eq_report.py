@@ -7,7 +7,7 @@ THIS FILE helper: collect every method's metrics, write the comparison table / m
 READS     results/stage2/methods_<split>.json, data/equations/ (images, for the figure)
 WRITES    results/stage2/methods_<split>.json (save_method),
           figures/stage2_table[_test].tex, figures/stage2_macros[_test].tex (write_report),
-          figures/<name>.{pdf,png} (fig_preds)
+          figures/<name>.{pdf,png} (fig_preds), fig_stage2_compare / fig_stage2_length[_test] (fig_compare)
 USED BY   evaluation/evaluate_baseline.py, training/train_crnn.py, models/segment.py
 RUN       not run directly
 ------------------------------------------------------------------------------
@@ -89,4 +89,91 @@ def fig_preds(data, rows, preds, names, out, name="fig_stage2_preds", n=5):
                         xytext=(0, -2 - 7 * k), textcoords="offset points", va="top", fontsize=5.5,
                         family="monospace", color=color)
     fig.tight_layout(pad=0.2, h_pad=0.6 + 0.75 * len(lines))
+    save(fig, Path(out), name)
+
+
+def write_macros(out, name, values):
+    """figures/<name>.tex with one LaTeX newcommand per entry of values ({macro name: value})."""
+    Path(out).mkdir(parents=True, exist_ok=True)
+    (Path(out) / f"{name}.tex").write_text(
+        "".join("\\newcommand{\\" + k + "}{" + str(v) + "}\n" for k, v in values.items()), encoding="utf-8")
+
+
+def tuning_table(grid, out, name, acc_label, k=5):
+    """LaTeX table of a stage-2 search (figures/<name>.tex): the best k settings per method
+    (stage-1 top_runs / short_config), with parameters, best epoch and validation accuracy
+    (1 - score); the selected setting in bold. grid: {method: list of run records}."""
+    from plotting import NAME, short_config, top_runs
+    trained = all("params" in r for runs in grid.values() for r in runs)   # CRNN: params, best epoch
+    lines = []
+    for method, runs in grid.items():
+        for i, r in enumerate(top_runs(runs, k)):
+            label = f"{NAME.get(method, method)}, best {min(k, len(runs))} of {len(runs)}" if i == 0 else ""
+            acc = f"{100 * (1 - r['score']):.1f}"
+            if i == 0:
+                acc = "\\textbf{" + acc + "}"
+            extra = f"{r['params'] / 1e6:.2f}M & {r['best_epoch']} & " if trained else ""
+            lines.append(f"{label} & {short_config(r['config'])} & {extra}{acc} \\\\")
+        lines.append("\\midrule")
+    Path(out).mkdir(parents=True, exist_ok=True)
+    cols, head = ("llrrr", "Params & Best epoch & ") if trained else ("llr", "")
+    (Path(out) / f"{name}.tex").write_text(
+        "\\begin{tabular}{" + cols + "}\n\\toprule\n"
+        f"Method & Setting & {head}{acc_label} \\\\\n\\midrule\n"
+        + "\n".join(lines[:-1]) + "\n\\bottomrule\n\\end{tabular}\n", encoding="utf-8")
+
+
+def save_preds(results, split, key, pred):
+    """Keep one method's predicted sequences (results/stage2/preds_<split>.json) for fig_compare."""
+    path = stage2_results(results) / f"preds_{split}.json"
+    allp = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    allp[key] = [list(map(int, p)) for p in pred]
+    path.write_text(json.dumps(allp), encoding="utf-8")
+
+
+def fig_compare(data, results, figures, split, rows, names, n=5):
+    """fig_stage2_compare: the first n equations that at least one method reads wrong, with the
+    reading of the baseline (no rules / rules) and the CRNN, if all three have been run."""
+    path = stage2_results(results) / f"preds_{split}.json"
+    allp = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    labels = {"base": "segment + CNN", "baserules": "+ rules", "crnn": "CRNN"}
+    if not all(k in allp for k in labels):
+        return
+    wrong = [i for i, r in enumerate(rows) if any(allp[k][i] != r["labels"] for k in labels)][:n]
+    sfx = "_test" if split == "test" else ""
+    fig_preds(data, [rows[i] for i in wrong], {labels[k]: [allp[k][i] for i in wrong] for k in labels},
+              names, figures, f"fig_stage2_compare{sfx}", n)
+    fig_by_length(rows, {labels[k]: allp[k] for k in labels}, figures, f"fig_stage2_length{sfx}")
+
+
+LENGTH_BINS = [(1, 6), (7, 9), (10, 12), (13, 15), (16, 99)]
+
+
+def fig_by_length(rows, preds, out, name):
+    """Exact match per equation length (LENGTH_BINS), one line per method: a pipeline whose
+    symbols are each right with probability p gets a whole equation right with about p^length."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from plotting import save
+    colors = ["#257de0", "#f47230", "#00b894"]                    # categorical slots 1-3, fixed order
+    n = np.array([len(r["labels"]) for r in rows])
+    bins = [(lo, hi) for lo, hi in LENGTH_BINS if ((n >= lo) & (n <= hi)).any()]
+    x = np.arange(len(bins))
+    fig, ax = plt.subplots(figsize=(3.2, 2.0))
+    for (label, P), c, m in zip(preds.items(), colors, "osD"):
+        ok = np.array([list(p) == list(r["labels"]) for p, r in zip(P, rows)])
+        ax.plot(x, [100 * ok[(n >= lo) & (n <= hi)].mean() for lo, hi in bins], marker=m, ms=4, lw=1.5,
+                color=c, label=label)
+    ax.set_xticks(x)
+    ax.set_xticklabels([(f"{lo}-{hi}" if hi < 99 else f"{lo}+") + f"\n({((n >= lo) & (n <= hi)).sum()})"
+                        for lo, hi in bins], fontsize=6.5)
+    ax.set_xlabel("symbols per equation (equations)", fontsize=7)
+    ax.set_ylabel("exact match (%)", fontsize=7)
+    ax.set_ylim(0, 102)
+    ax.grid(True, axis="y", color="0.9", lw=0.5)
+    for sp in ("top", "right"):
+        ax.spines[sp].set_visible(False)
+    ax.legend(fontsize=6.5, frameon=False, loc="lower left")
+    fig.tight_layout(pad=0.3)
     save(fig, Path(out), name)

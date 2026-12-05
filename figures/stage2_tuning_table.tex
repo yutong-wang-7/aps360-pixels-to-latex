@@ -1,0 +1,11 @@
+\begin{tabular}{llrrr}
+\toprule
+Method & Setting & Params & Best epoch & Val symbol acc \\
+\midrule
+CRNN (stage 2), best 5 of 54 & lr 0.003, lstm 256, lstm layers 1, width pools 1 & 2.57M & 8 & \textbf{99.5} \\
+ & lr 0.003, lstm 256, lstm layers 1, width pools 2 & 2.57M & 7 & 99.5 \\
+ & lr 0.003, lstm 128, lstm layers 1, width pools 2 & 1.35M & 8 & 99.4 \\
+ & lr 0.003, lstm 256, lstm layers 2, width pools 1 & 4.15M & 7 & 99.4 \\
+ & lr 0.001, lstm 256, lstm layers 1, width pools 2 & 2.57M & 4 & 99.4 \\
+\bottomrule
+\end{tabular}
