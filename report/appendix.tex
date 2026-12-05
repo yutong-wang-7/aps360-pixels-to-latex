@@ -1,0 +1,201 @@
+% appendix.tex: compiled only into final_report_appendix.pdf (see the header of final_report.tex).
+% Every table / figure here is written by the scripts in src/ (missing ones show as a red [TBD]).
+\clearpage
+\appendix
+\section{Appendix: supplementary material}
+\vspace{-0.05in}
+This appendix is supplementary and not part of the 4-page report. It gives the data pipeline, the
+hyperparameter searches, ablations and error tables behind the numbers in the main text.
+
+% =====================================================================
+\subsection{Data pipelines}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\scriptsize, >={Stealth[length=3pt]}, node distance=3mm,
+  s/.style={draw, rounded corners=1pt, align=center, minimum height=8mm, inner sep=2pt, text width=#1},
+  s/.default=22mm, src/.style={s=21mm, fill=gray!12}, proc/.style={s, fill=orange!15},
+  aug/.style={s, fill=red!10}, res/.style={s=20mm, fill=green!12}]
+  \node[src] (a0) {\textbf{18 math fonts}\\split by family\\11 / 3 / 4};
+  \node[proc, right=of a0] (a1) {render each glyph\\(128\,px em; letters\\70\% italic)};
+  \node[proc, right=of a1] (a2) {crop to ink, pad to\\square, resize to\\28\,px in $32{\times}32$};
+  \node[aug, right=of a2] (a3) {train only: rotate,\\scale, stroke, blur,\\noise, warp, pen redraw};
+  \node[res, right=of a3] (a4) {symbol image\\+ class};
+  \node[src, below=2mm of a0] (b0) {\textbf{HASYv2}\\handwriting,\\split by writer};
+  \node[proc, right=of b0] (b1) {map labels to my\\160 classes};
+  \node[proc, right=of b1] (b2) {same normalization\\as printed};
+  \node[res] (b4) at (a4 |- b0) {symbol image\\+ class};
+  \node[src, below=5mm of b0] (c0) {\textbf{grammar}\\relations, chains,\\sets, quantifiers};
+  \node[proc, right=of c0] (c1) {draw in one font of\\the split, \TeX{} spacing,\\shared baseline};
+  \node[proc, right=of c1] (c2) {draw each symbol\\alone: record its\\box and the baseline};
+  \node[res] (c4) at (a4 |- c0) {equation + labels\\+ boxes\\{\tiny(baseline; all evaluation)}};
+  \node[src, below=2mm of c0] (d0) {\textbf{grammar}\\20k new training\\equations};
+  \node[proc, right=of d0] (d1) {draw at $2\times$ size\\(training fonts)};
+  \node[aug, right=of d1] (d2) {augment whole line\\(stroke, slant, rotate,\\pen, blur; 20\% clean)};
+  \node[proc] (d3) at (a3 |- d0) {crop, resize to\\48\,px height\\(any width)};
+  \node[res] (d4) at (a4 |- d0) {line + labels\\{\tiny(CRNN training)}};
+  \node[src, below=5mm of d0] (e0) {\textbf{MathWriting}\\pen strokes +\\\LaTeX{} labels};
+  \node[proc, right=of e0] (e1) {keep flat labels of\\my 160 classes\\(rename aliases)};
+  \node[proc, right=of e1] (e2) {draw strokes, ink\\96\,px high (train:\\random width)};
+  \node[aug] (e3) at (a3 |- e0) {train only: the line\\augmentation above\\(20\% clean)};
+  \node[res] (e4) at (a4 |- e0) {line + labels\\{\tiny(stage 3)}};
+  \foreach \u/\v in {a0/a1,a1/a2,a2/a3,a3/a4, b0/b1,b1/b2,b2/b4, c0/c1,c1/c2,c2/c4, d0/d1,d1/d2,d2/d3,d3/d4,
+                     e0/e1,e1/e2,e2/e3,e3/e4}
+    \draw[->] (\u) -- (\v);
+  \node[anchor=south west, font=\scriptsize\bfseries] at (a0.north west) {Stage 1: single symbols};
+  \node[anchor=south west, font=\scriptsize\bfseries] at (c0.north west) {Stage 2: flat printed equations};
+  \node[anchor=south west, font=\scriptsize\bfseries] at (e0.north west) {Stage 3: flat handwritten equations};
+\end{tikzpicture}
+
+\vspace{1mm}
+\maybefig{width=0.62\linewidth}{fig_equations}
+\caption{Data. Top: the generation pipelines (grey: source, orange: processing, red: augmentation, used
+for training only, green: what the models see). Bottom: generated validation equations (unseen fonts) with
+their ground-truth symbol boxes.}
+\label{fig:app-data}
+\end{figure}
+
+\textbf{Handwritten data filter (stage 3).} Of \res{MwHumanRead} human-written training expressions,
+\res{MwStructPct}\% use 2-D structure (superscripts, subscripts, fractions, roots, grouping braces) and
+\res{MwUnknownPct}\% use symbols outside the 160 classes (most often \MwTopUnknown); \res{MwHumanKept}
+(\res{MwHumanKeptPct}\%) remain. From \res{MwSynthRead} synthetic expressions, \res{MwSynth} remain.
+Validation keeps \res{MwValLines} of \res{MwValRead} and test \res{MwTestLines} of \res{MwTestRead}.
+Spacing and sizing commands (\verb|\left \right \, \;|) are dropped and aliases renamed
+(\verb|\le|$\to$\verb|\leq|, \verb|\rightarrow|$\to$\verb|\to|, \verb|*|$\to$\verb|\ast|). Mean length:
+\res{MwTrainMeanLen} symbols (train), \res{MwValMeanLen} (validation), \res{MwTestMeanLen} (test).
+
+\textbf{Near-identical groups} (used only for the ``merged'' metrics):
+{\small\inputif{near_identical}}
+
+% =====================================================================
+\subsection{Hyperparameter searches}
+\begin{table}[H]
+\centering\small
+\caption{Stage-1 search, best 5 settings per model (6 epochs on 30\% of the training images). Selected
+setting in bold.}
+\label{tab:app-tune}
+\resizebox{\linewidth}{!}{\maybetab{tuning_table}}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\caption{Stage-2 CRNN search, best 5 of \res{CrnnTuneN} settings (\res{CrnnTuneEpochs} epochs on
+\res{CrnnTuneFrac}\% of the training lines, stage-1 initialization).}
+\label{tab:app-tune2}
+\maybetab{stage2_tuning_table}
+
+\vspace{2mm}
+\caption{Stage-2 rule thresholds, best 5 of \res{RulesTuneN} settings (validation exact match).}
+\label{tab:app-tunerules}
+\maybetab{stage2_rules_tuning_table}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\caption{Stage-3 search (\res{HwTuneEpochs} epochs on \res{HwTuneFrac}\% of the training lines; human:
+only the human-written lines of that sample). Selected setting per start in bold.}
+\label{tab:app-tune3}
+\maybetab{stage3_tuning_table}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\maybefig{width=0.85\linewidth}{fig_stage2_tuning}
+\caption{CRNN search: best validation symbol error rate of all \res{CrnnTuneN} settings (log scale), one
+panel per learning rate. Colour: LSTM width; solid / dashed: 1 / 2 LSTM layers.}
+\label{fig:app-tune2}
+\end{figure}
+
+% =====================================================================
+\subsection{Ablations and learning curves}
+\begin{table}[H]
+\centering\small
+\begin{minipage}[t]{0.48\linewidth}
+  \centering
+  \captionof{table}{Baseline rule ablation, validation equations (\%).}
+  \resizebox{\linewidth}{!}{\maybetab{stage2_rules_ablation}}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\linewidth}
+  \centering
+  \captionof{table}{Baseline rule ablation, test equations (\%).}
+  \resizebox{\linewidth}{!}{\maybetab{stage2_rules_ablation_test}}
+\end{minipage}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\maybefig{width=0.49\linewidth}{fig_curves}\hfill
+\IfFileExists{../figures/fig_crnn_curves.png}{\includegraphics[width=0.49\linewidth]{fig_crnn_curves.png}}{\TBD[: fig\_crnn\_curves]}
+
+\IfFileExists{../figures/fig_stage3_hw_printed_curves.png}{\includegraphics[width=0.49\linewidth]{fig_stage3_hw_printed_curves.png}}{\TBD[: fig\_stage3\_hw\_printed\_curves]}\hfill
+\IfFileExists{../figures/fig_stage3_hw_stage1_curves.png}{\includegraphics[width=0.49\linewidth]{fig_stage3_hw_stage1_curves.png}}{\TBD[: fig\_stage3\_hw\_stage1\_curves]}
+\caption{Learning curves. Top left: stage-1 ANN and CNN (dashed: augmented training images; solid: clean
+validation images). Top right: stage-2 CRNN. Bottom: stage-3 CRNN fine-tuned from the printed CRNN (left)
+and trained from the stage-1 CNN (right); validation is MathWriting's validation split. CRNN panels show the
+symbol error rate and CTC loss per epoch.}
+\label{fig:app-curves}
+\end{figure}
+
+% =====================================================================
+\subsection{Errors}
+\begin{table}[H]
+\centering\small
+\begin{minipage}[t]{0.44\linewidth}
+  \centering
+  \captionof{table}{Most frequent CNN confusions on the printed validation fonts (count / images of the
+  true class), with the ANN's count for the same pair.}
+  \maybetab{confusions_table}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.52\linewidth}
+  \centering
+  \captionof{table}{Most frequent errors of the fine-tuned CNN on the handwritten validation writers.}
+  \maybetab{hasy_confusions_table}
+\end{minipage}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\begin{minipage}[t]{0.48\linewidth}
+  \centering
+  \captionof{table}{Stage 3: most frequent symbol substitutions of the fine-tuned CRNN, handwritten
+  validation lines (count / occurrences of the true symbol).}
+  \maybetab{stage3_confusions}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\linewidth}
+  \centering
+  \captionof{table}{Stage 3, all methods, handwritten validation lines (\%).}
+  \resizebox{\linewidth}{!}{\maybetab{stage3_table}}
+\end{minipage}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\maybefig{width=0.45\linewidth}{fig_stage2_length}\hfill
+\maybefig{width=0.45\linewidth}{fig_stage2_length_test}
+\caption{Stage 2: exact match by equation length, validation (left) and test (right) equations.}
+\label{fig:app-length}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\maybefig{width=0.6\linewidth}{fig_stage3_preds_more}
+\caption{Stage 3: the first ten handwritten validation lines of 3--12 symbols (not hand-picked) and
+each model's reading (red: wrong).}
+\label{fig:app-hwpreds}
+\end{figure}
+
+\textbf{Stage-3 errors.} Both trained models reach 86.6\% symbol accuracy on validation. The printed start
+was best at epoch \res{HwPrintedBestEpoch}, the stage-1 start still improving at epoch \res{HwStageoneEpochs}.
+Most substitutions are symbols that differ only in size or a small stroke when handwritten: letter case
+($x/X$, $p/P$, $z/Z$), $1$ vs.\ $|$ and $l$, $+$ vs.\ $t$, $\cdot$ vs.\ $.$, $\times$ vs.\ $x$. Some are label
+noise: the writer's intended symbol is not always what MathWriting's label says (e.g.\ a lower-case $z$
+labelled $Z$, two $>$ written as \cmd{gg}), which caps exact match below 100\% for any reader.
+
+% =====================================================================
+\subsection{AI usage}
+I used Claude (Anthropic) as a coding and writing assistant. It helped implement parts of the code, in
+particular the data generation (font rendering, augmentation, HASYv2 and MathWriting conversion, equation
+grammar and line augmentation), the stage-2 segmentation rules and CRNN pipeline, the stage-3 training
+script, the evaluation and plotting helpers, and most code comments; it also helped draft and edit this
+report. The model and training-loop code (\texttt{models.py}, \texttt{train\_loop.py}) follows the APS360 lab
+templates. I chose the project, the classes, the data splits and the experiments, and I ran and checked every
+result reported here.

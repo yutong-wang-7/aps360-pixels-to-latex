@@ -1,11 +1,12 @@
 """paths.py: put every source folder on sys.path, so scripts import modules by file name.
 
-The code is organized the same way for both stages:
+The code is organized the same way for every stage:
 
   src/stage1/   single symbols (32x32 image -> LaTeX command)
   src/stage2/   flat equations  (equation image -> sequence of LaTeX commands)
+  src/stage3/   handwritten flat equations (MathWriting; the stage-2 CRNN, retrained)
      datagen/     generate and normalize the data (CPU)
-     models/      the models (stage 2 also the classical, rule-based parts)
+     models/      the models (stage 2 also the classical, rule-based parts; stage 3 reuses stage 2)
      training/    data loaders and training scripts
      evaluation/  metrics, figures, report tables / macros, evaluation scripts
 
@@ -19,7 +20,7 @@ import os
 import sys
 
 SRC = os.path.dirname(os.path.abspath(__file__))
-STAGES = ("stage1", "stage2")
+STAGES = ("stage1", "stage2", "stage3")
 PARTS = ("datagen", "models", "training", "evaluation")
 
 for _d in reversed([os.path.join(SRC, s, p) for s in STAGES for p in PARTS]):

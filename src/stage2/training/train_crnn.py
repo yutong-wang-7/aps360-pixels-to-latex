@@ -107,10 +107,31 @@ def run_epoch(net, loader, criterion, optimizer=None):
     return total_edits / total_syms, total_loss / (i + 1), preds
 
 
-def train_crnn(net, train_lines, val_lines, mean, std, lr, bs, epochs, wd, run, out, save_ckpt=True):
+def save_state(path, state, tries=10):
+    """Crash-safe checkpoint: write <path>.tmp, then rename it over <path> (never half a file).
+    On Windows a sync client (OneDrive) or virus scanner can hold the old file for a moment, so the
+    rename is retried; if it keeps failing, training goes on with a warning (the previous
+    checkpoint stays valid) instead of crashing."""
+    tmp = Path(path).with_suffix(".tmp")
+    torch.save(state, tmp)
+    for i in range(tries):
+        try:
+            os.replace(tmp, path)
+            return True
+        except PermissionError:
+            time.sleep(0.5 * (i + 1))
+    print(f"warning: could not update {path} (file locked); keeping the previous checkpoint")
+    return False
+
+
+def train_crnn(net, train_lines, val_lines, mean, std, lr, bs, epochs, wd, run, out, save_ckpt=True,
+               resume=False):
     """train_net (stage1/training/train_loop.py) for the CRNN: Adam + cosine schedule, CTC loss,
     keep the epoch with the lowest validation symbol error rate (its weights are loaded into
     net at the end). Checkpoints (save_ckpt) go to <out>/ckpt/, curves to <out>/curves/.
+    Crash safety: after every epoch the full state (weights, optimizer, schedule, history, best
+    weights) goes to <out>/ckpt/<run>_last.pt and the curves so far to <out>/curves/; with
+    resume=True a run with the same name continues from that file.
     Returns (curve prefix, history dict of lists, seconds)."""
     out = Path(out)
     (out / "ckpt").mkdir(parents=True, exist_ok=True); (out / "curves").mkdir(parents=True, exist_ok=True)
@@ -120,8 +141,31 @@ def train_crnn(net, train_lines, val_lines, mean, std, lr, bs, epochs, wd, run, 
     optimizer = optim.Adam(net.parameters(), lr=lr, weight_decay=wd)
     scheduler = optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs)
     hist = {k: np.zeros(epochs) for k in ("train_err", "train_loss", "val_err", "val_loss")}
-    start, best, best_state = time.time(), np.inf, None
-    for epoch in range(epochs):
+    start, best, best_state, first = time.time(), np.inf, None, 0
+    last = out / "ckpt" / f"{run}_last.pt"
+    curve = out / "curves" / get_model_name(run, bs, lr, epochs - 1)
+    if resume and last.exists():
+        st = torch.load(last, map_location=device, weights_only=False)
+        if st["epochs"] == epochs and st["lr"] == lr and st["bs"] == bs:
+            net.load_state_dict(st["model"]); optimizer.load_state_dict(st["optimizer"])
+            scheduler.load_state_dict(st["scheduler"])
+            hist = {k: np.array(v) for k, v in st["hist"].items()}
+            best, best_state, first = st["best"], st["best_state"], st["epoch"] + 1
+            start -= st["elapsed"]
+            print(f"{run}: resumed after epoch {first} of {epochs} ({last})")
+        else:
+            print(f"{run}: {last} is from different settings; starting over")
+    elif resume:                    # older runs saved only the weights of each epoch: continue from the latest
+        done = [e for e in range(epochs) if (out / "ckpt" / get_model_name(run, bs, lr, e)).exists()]
+        if done and max(done) + 1 < epochs:                            # a finished run: train again (or --load)
+            first = max(done) + 1
+            net.load_state_dict(torch.load(out / "ckpt" / get_model_name(run, bs, lr, first - 1), map_location=device))
+            for _ in range(first):
+                scheduler.step()                                        # schedule as if those epochs had run
+            for v in hist.values():
+                v[:first] = np.nan                                      # not recorded: Adam state and curves restart
+            print(f"{run}: resumed from the epoch-{first} weights (no optimizer state or history saved)")
+    for epoch in range(first, epochs):
         hist["train_err"][epoch], hist["train_loss"][epoch], _ = run_epoch(net, train_loader, criterion, optimizer)
         scheduler.step()
         hist["val_err"][epoch], hist["val_loss"][epoch], _ = run_epoch(net, val_loader, criterion)
@@ -132,10 +176,14 @@ def train_crnn(net, train_lines, val_lines, mean, std, lr, bs, epochs, wd, run, 
             torch.save(net.state_dict(), out / "ckpt" / get_model_name(run, bs, lr, epoch))
         if hist["val_err"][epoch] < best:
             best, best_state = hist["val_err"][epoch], copy.deepcopy(net.state_dict())
-    net.load_state_dict(best_state)
-    curve = out / "curves" / get_model_name(run, bs, lr, epochs - 1)
-    for k, v in hist.items():
-        np.savetxt(f"{curve}_{k}.csv", v)
+        for k, v in hist.items():                                      # curves so far (zeros = not run yet)
+            np.savetxt(f"{curve}_{k}.csv", v)
+        save_state(last, dict(epoch=epoch, epochs=epochs, lr=lr, bs=bs, model=net.state_dict(),
+                              optimizer=optimizer.state_dict(), scheduler=scheduler.state_dict(),
+                              hist={k: v.tolist() for k, v in hist.items()}, best=best, best_state=best_state,
+                              elapsed=time.time() - start))
+    if best_state is not None:                                         # None only if nothing was left to run
+        net.load_state_dict(best_state)
     return str(curve), {k: v.tolist() for k, v in hist.items()}, time.time() - start
 
 
