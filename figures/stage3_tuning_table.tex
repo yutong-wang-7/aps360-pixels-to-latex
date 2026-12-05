@@ -1,0 +1,18 @@
+\begin{tabular}{llllrr}
+\toprule
+Start & lr & Data & Lines & Best epoch & Val symbol acc \\
+\midrule
+fine-tune printed CRNN & 0.001 & all & 27{,}222 & 4 & \textbf{81.7} \\
+fine-tune printed CRNN & 0.003 & all & 27{,}222 & 4 & 81.2 \\
+fine-tune printed CRNN & 0.003 & human & 3{,}741 & 4 & 80.1 \\
+fine-tune printed CRNN & 0.0003 & all & 27{,}222 & 4 & 79.5 \\
+fine-tune printed CRNN & 0.001 & human & 3{,}741 & 4 & 79.1 \\
+fine-tune printed CRNN & 0.0003 & human & 3{,}741 & 4 & 74.0 \\
+from stage-1 CNN & 0.003 & all & 27{,}222 & 4 & \textbf{76.2} \\
+from stage-1 CNN & 0.001 & all & 27{,}222 & 4 & 75.6 \\
+from stage-1 CNN & 0.0003 & all & 27{,}222 & 4 & 68.6 \\
+from stage-1 CNN & 0.003 & human & 3{,}741 & 4 & 35.1 \\
+from stage-1 CNN & 0.001 & human & 3{,}741 & 4 & 11.0 \\
+from stage-1 CNN & 0.0003 & human & 3{,}741 & 1 & 0.0 \\
+\bottomrule
+\end{tabular}

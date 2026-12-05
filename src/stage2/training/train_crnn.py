@@ -107,6 +107,23 @@ def run_epoch(net, loader, criterion, optimizer=None):
     return total_edits / total_syms, total_loss / (i + 1), preds
 
 
+def save_state(path, state, tries=10):
+    """Crash-safe checkpoint: write <path>.tmp, then rename it over <path> (never half a file).
+    On Windows a sync client (OneDrive) or virus scanner can hold the old file for a moment, so the
+    rename is retried; if it keeps failing, training goes on with a warning (the previous
+    checkpoint stays valid) instead of crashing."""
+    tmp = Path(path).with_suffix(".tmp")
+    torch.save(state, tmp)
+    for i in range(tries):
+        try:
+            os.replace(tmp, path)
+            return True
+        except PermissionError:
+            time.sleep(0.5 * (i + 1))
+    print(f"warning: could not update {path} (file locked); keeping the previous checkpoint")
+    return False
+
+
 def train_crnn(net, train_lines, val_lines, mean, std, lr, bs, epochs, wd, run, out, save_ckpt=True,
                resume=False):
     """train_net (stage1/training/train_loop.py) for the CRNN: Adam + cosine schedule, CTC loss,
@@ -161,12 +178,10 @@ def train_crnn(net, train_lines, val_lines, mean, std, lr, bs, epochs, wd, run, 
             best, best_state = hist["val_err"][epoch], copy.deepcopy(net.state_dict())
         for k, v in hist.items():                                      # curves so far (zeros = not run yet)
             np.savetxt(f"{curve}_{k}.csv", v)
-        tmp = last.with_suffix(".tmp")                                 # write, then rename: never half a file
-        torch.save(dict(epoch=epoch, epochs=epochs, lr=lr, bs=bs, model=net.state_dict(),
-                        optimizer=optimizer.state_dict(), scheduler=scheduler.state_dict(),
-                        hist={k: v.tolist() for k, v in hist.items()}, best=best, best_state=best_state,
-                        elapsed=time.time() - start), tmp)
-        os.replace(tmp, last)
+        save_state(last, dict(epoch=epoch, epochs=epochs, lr=lr, bs=bs, model=net.state_dict(),
+                              optimizer=optimizer.state_dict(), scheduler=scheduler.state_dict(),
+                              hist={k: v.tolist() for k, v in hist.items()}, best=best, best_state=best_state,
+                              elapsed=time.time() - start))
     if best_state is not None:                                         # None only if nothing was left to run
         net.load_state_dict(best_state)
     return str(curve), {k: v.tolist() for k, v in hist.items()}, time.time() - start
