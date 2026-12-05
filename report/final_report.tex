@@ -372,7 +372,7 @@ Stage 1: top-1 accuracy. Stages 2--3: \emph{exact match} (whole equation right) 
   \item \textbf{CRNN.} 7$\times$ fewer symbol errors than the baseline (2$\times$ on test). The stage-1 start
   reaches 0.9\% symbol error after one epoch (7.3\% from random weights), but both end level.
   \item \textbf{Stage 3.} The printed CRNN reads only \res{HwZeroshotExact}\% of handwritten lines exactly;
-  fine-tuning raises this to \res{HwPrintedExact}\%. \todo{Fine-tuned vs.\ stage-1 start.}
+  fine-tuned, \res{HwPrintedExact}\%; the stage-1 start ends level (\res{HwStageoneExact}\%).
 \end{itemize}
 
 % =====================================================================
@@ -385,7 +385,8 @@ Stage 1: top-1 accuracy. Stages 2--3: \emph{exact match} (whole equation right) 
   \item \textbf{CRNN.} It fires on one frame per symbol (Fig.~\ref{fig:frames}), so it never decides where
   symbols begin or end (no length errors on validation); its errors are look-alikes, mostly $Y\to\Upsilon$.
   \item \textbf{Handwriting} (Fig.~\ref{fig:hwpreds}). The printed CRNN reads handwritten letters as Greek
-  ($a\to\alpha$) or the wrong case ($c\to C$). \todo{Fine-tuned: main errors, label noise.}
+  ($a\to\alpha$) or the wrong case ($c\to C$). Fine-tuned: case ($x/X$), look-alikes ($1/|$, $+/t$)
+  and doubtful labels.
 \end{itemize}
 \begin{figure}[h]
 \centering
@@ -419,9 +420,8 @@ sans-serif), \res{HasySplitTestWriters} new writers, \res{EqTestN} test-font equ
   alike), which the all-serif validation fonts hid: 92.5\% exact in the serif test fonts, 72.9\% in the
   sans-serif ones (baseline: 88.5, 53.0\%). From shortest to longest equations the rule-free baseline falls
   from 74\% to 35\%, the CRNN from 88\% to 72\%.
-  \item \textbf{Stage 3.} On \res{MwTestLines} test lines the fine-tuned CRNN reads \res{HwTestPrintedExact}\%
-  exactly (symbol accuracy \res{HwTestPrintedSymAcc}\%), the printed CRNN \res{HwTestZeroshotExact}\%.
-  \todo{Writers disjoint? Meets expectations?}
+  \item \textbf{Stage 3.} The fine-tuned CRNN reads \res{HwTestPrintedExact}\% of \res{MwTestLines} test
+  lines exactly (symbol accuracy \res{HwTestPrintedSymAcc}\%), the printed CRNN \res{HwTestZeroshotExact}\%.
 \end{itemize}
 
 % =====================================================================
@@ -429,11 +429,9 @@ sans-serif), \res{HasySplitTestWriters} new writers, \res{EqTestN} test-font equ
 \vspace{-0.05in}
 \begin{itemize}
   \item \textbf{Learned context beats hand-written rules.} The baseline chains ${\sim}95\%$-right steps, so
-  errors compound, and each rule fixes one known failure; the CRNN learns size and height cues from data and
-  cannot mis-segment.
-  \item \textbf{Reuse.} With 20k printed lines, starting from the stage-1 CNN only speeds up training.
-  On handwriting, printed training alone transfers poorly (\res{HwZeroshotExact}\% exact) \todo{but as a
-  start it \dots}
+  errors compound; the CRNN learns size and height cues from data and cannot mis-segment.
+  \item \textbf{Reuse} speeds up training; it matters only with little data: on the 3.7k human-written
+  lines alone the printed CRNN start reached 20\% symbol error, the stage-1 start 65\% (appendix).
   \item \textbf{Limits.} Flat equations only: \res{MwStructPct}\% of MathWriting has 2-D structure that a
   left-to-right CTC reader cannot express. Next: sans-serif fonts and an attention decoder~\cite{im2latex}.
 \end{itemize}
@@ -441,18 +439,16 @@ sans-serif), \res{HasySplitTestWriters} new writers, \res{EqTestN} test-font equ
 % =====================================================================
 \section{Ethical Considerations}
 \vspace{-0.05in}
-No personal information (free fonts; HASYv2, MathWriting under non-commercial licenses). Models do worse
-on unfamiliar styles (sans-serif fonts), so writers with unusual habits or motor impairments get worse
-results, and a closed-set model confidently mislabels unknown symbols: a tool should suggest, not insert.
+No personal information (free fonts; HASYv2, MathWriting under non-commercial licenses). Unfamiliar styles
+(sans-serif fonts, unusual or impaired handwriting) get worse results, and a closed-set model confidently mislabels unknown symbols: a tool should suggest, not insert.
 
 % =====================================================================
 \section{Project Difficulty and Quality}
 \vspace{-0.05in}
-All data was built or filtered here, with font- and writer-disjoint splits. A CTC sequence model beyond the
-labs beats a classical pipeline on identical images and carries over to handwriting, reading over four in
-five unseen-font equations \todo{and \res{HwTestPrintedExact}\% of handwritten ones} exactly. \emph{AI usage:}
-Claude (Anthropic) helped with code and editing; I chose the project, splits and experiments and checked
-every result.
+All data was built or filtered here, with font- and writer-disjoint splits. A CTC model beyond the labs
+beats a classical pipeline and reads over four in five unseen-font equations and \res{HwTestPrintedExact}\% of
+handwritten ones exactly. \emph{AI usage:}
+Claude (Anthropic) helped with code and editing; I chose the experiments and checked every result.
 
 \begin{thebibliography}{9}\small
 \bibitem{detexify} D.~Kirsch. Detexify \LaTeX{} handwritten symbol recognition. \url{https://detexify.kirelabs.org}. Accessed Nov.~2026.

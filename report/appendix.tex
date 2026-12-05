@@ -183,7 +183,12 @@ each model's reading (red: wrong).}
 \label{fig:app-hwpreds}
 \end{figure}
 
-\todo{Comment on the stage-3 errors once the runs finish.}
+\textbf{Stage-3 errors.} Both trained models reach 86.6\% symbol accuracy on validation. The printed start
+was best at epoch \res{HwPrintedBestEpoch}, the stage-1 start still improving at epoch \res{HwStageoneEpochs}.
+Most substitutions are symbols that differ only in size or a small stroke when handwritten: letter case
+($x/X$, $p/P$, $z/Z$), $1$ vs.\ $|$ and $l$, $+$ vs.\ $t$, $\cdot$ vs.\ $.$, $\times$ vs.\ $x$. Some are label
+noise: the writer's intended symbol is not always what MathWriting's label says (e.g.\ a lower-case $z$
+labelled $Z$, two $>$ written as \cmd{gg}), which caps exact match below 100\% for any reader.
 
 % =====================================================================
 \subsection{AI usage}
