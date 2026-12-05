@@ -77,6 +77,13 @@ src/
       eq_report.py         results/stage2/methods_<split>.json, comparison table / macros, figures
       segment_check.py     segmenter vs true boxes (no PyTorch needed)
       evaluate_baseline.py baseline: segment -> stage-1 CNN -> rules (nothing trained); rule ablation
+  stage3/                  handwritten flat equations (MathWriting); reuses the stage-2 CRNN and training loop
+    datagen/
+      mathwriting.py       H1 MathWriting ink -> flat expressions of the 160 classes only, rendered in the
+                              data/lines/ format -> data/mathwriting/
+    training/
+      train_hw.py          train the CRNN on handwriting (--init printed | stage1 | scratch; --epochs 0 =
+                              printed CRNN as is), then evaluate it -> results/stage3/
 report/                 progress_report.tex (numbers fill in from figures/*_macros.tex)
 fonts/  data/  results/  figures/qa/   generated, not in git
 ```
@@ -173,6 +180,29 @@ Figures: `fig_stage2_steps` (the baseline step by step, from `evaluate_baseline.
 CRNN's per-frame output, from `train_crnn.py`), `fig_stage2_compare` and `fig_stage2_length` (all three methods,
 written by whichever script runs last), `fig_stage2_tuning` (`tune_crnn.py`; `--plot-only` redraws it and the
 table from the saved grid without training).
+
+## Stage 3: handwritten flat equations (MathWriting)
+Download MathWriting (Google, 2024; CC BY-NC-SA 4.0) and put the archive as downloaded (`mathwriting-2024.tgz`,
+~3 GB; or a `.zip`, or its extracted folder) in `data/raw/` (git-ignored). Needs the stage-1 data and, for
+`--init printed`, the printed CRNN (`stage2/training/train_crnn.py`).
+```bash
+python src/stage3/datagen/mathwriting.py --src data/raw/mathwriting-2024.tgz --synthetic 100000   # H1 (~3 min)
+python src/stage3/training/train_hw.py --epochs 0        # printed CRNN on handwriting, no training
+python src/stage3/training/tune_hw.py                    # optional: 12 settings (start x lr x data), 4 epochs on 30 %
+python src/stage3/training/train_hw.py                   # fine-tune the printed CRNN (GPU; tuned settings if present)
+python src/stage3/training/train_hw.py --init stage1     # stage-2 recipe from the stage-1 CNN
+```
+Crash safety: every CRNN run (stages 2 and 3, tuning included) saves its full state after each epoch
+(`results/stage*/.../ckpt/<run>_last.pt`); rerunning the same command continues where it stopped (`--fresh` in
+`train_hw.py` starts over), and `tune_hw.py` skips finished settings (`grid_hw.json` is rewritten after each).
+Model selection on MathWriting valid/; final evaluation once: `--load --test` (and `--epochs 0 --test`).
+Results: `results/stage3/methods_<split>.json`, `figures/stage3_table[_test].tex`, `stage3_macros[_test].tex`
+(`\HwPrintedExact`, `\HwTestZeroshotSymAcc`, ...), `fig_stage3_preds[_test]`, `fig_stage3_<key>_curves.png`.
+
+It keeps only expressions whose LaTeX label is a flat sequence of the 160 stage-1 classes (no `^ _ \frac
+\sqrt`, no `\sin \sum ...`), draws the pen strokes as lines and writes `data/mathwriting/lines/{train,val,test}.npz`
+(same format as `data/lines/`), `{split}.jsonl` (labels), `summary.json` (kept / rejected counts, the most
+common unknown symbols) and `preview_{train,val}.png`. Check the preview and the unknown-symbol list first.
 
 ## Report
 `report/final_report.tex` and `report/progress_report.tex` (course template) reads every number from `figures/*_macros.tex` and every
