@@ -5,6 +5,7 @@
 \usepackage[utf8]{inputenc} % allow utf-8 input
 \usepackage[T1]{fontenc}    % use 8-bit T1 fonts
 \usepackage{hyperref}       % hyperlinks
+\hypersetup{colorlinks=true, linkcolor=blue!55!black, citecolor=blue!55!black, urlcolor=blue!55!black}
 \usepackage{url}            % simple URL typesetting
 \usepackage{booktabs}       % professional-quality tables
 \usepackage{amsfonts,amsmath,amssymb}
@@ -96,12 +97,12 @@ apart and differ only in size and height. All results are on fonts and writers u
   b/.style={draw, rounded corners=1pt, align=center, minimum height=8.5mm, inner sep=2pt},
   inp/.style={b, fill=gray!10, text width=22mm}, cnn/.style={b, fill=blue!18},
   rule/.style={b, fill=orange!20}, seq/.style={b, fill=teal!18},
-  outn/.style={b, fill=green!15, font=\scriptsize\ttfamily, text width=17mm},
+  outn/.style={b, fill=green!15, font=\scriptsize\ttfamily, text width=22.5mm},
   title/.style={font=\scriptsize\bfseries, anchor=south west, inner sep=1pt}]
   % stage 1
   \node[inp] (s1in) at (1.2,0) {{\Large$\varphi$}\\one symbol, $32{\times}32$};
   \node[cnn, text width=29mm] (s1cnn) at (4.6,0) {CNN\\trained on single symbols};
-  \node[outn] (s1out) at (7.55,0) {\textbackslash varphi};
+  \node[outn] (s1out) at (7.83,0) {\textbackslash varphi};
   \draw[->] (s1in) -- (s1cnn); \draw[->] (s1cnn) -- (s1out);
   \node[title, text=blue!60!black] at (s1cnn.north west) {Stage 1: classify one symbol};
   % stage 2 input
@@ -110,14 +111,14 @@ apart and differ only in size and height. All results are on fonts and writers u
   \node[rule, text width=17mm] (cut) at (3.85,-1.62) {cut into symbols\\(connected parts)};
   \node[cnn, text width=17mm] (cnn2) at (5.95,-1.62) {stage-1 CNN\\on each symbol};
   \node[rule, text width=17mm] (rules) at (8.05,-1.62) {fix with rules\\(size, split, merge)};
-  \node[outn] (out2) at (10.35,-1.62) {a < x \textbackslash leq 5};
+  \node[outn] (out2) at (10.63,-1.62) {a < x \textbackslash leq 5};
   \draw[->] (eq.east) -- ++(0.2,0) |- (cut.west);
   \draw[->] (cut) -- (cnn2); \draw[->] (cnn2) -- (rules); \draw[->] (rules) -- (out2);
   \node[title, text=orange!60!black] at (cut.north west) {Stage 2 baseline: cut, classify, fix (nothing trained)};
   % CRNN lane
   \node[cnn, text width=29mm] (enc) at (4.6,-2.88) {CNN encoder\\(starts from stage-1 weights)};
   \node[seq, text width=23mm] (lstm) at (8.05,-2.88) {BiLSTM + CTC:\\reads the whole line};
-  \node[outn] (out3) at (10.35,-2.88) {a < x \textbackslash leq 5};
+  \node[outn] (out3) at (10.63,-2.88) {a < x \textbackslash leq 5};
   \draw[->] (eq.east) -- ++(0.2,0) |- (enc.west);
   \draw[->] (enc) -- (lstm); \draw[->] (lstm) -- (out3);
   \node[title, text=teal!50!black, anchor=north west] at (enc.south west) {Stage 2 primary: CRNN, trained end to end, never cuts the line};
@@ -125,7 +126,7 @@ apart and differ only in size and height. All results are on fonts and writers u
   \node[inp] (hw) at (1.2,-4.45) {\includegraphics[height=3.2mm]{fig_hw_input.png}\\handwritten equation};
   \node[seq, text width=56.5mm, dashed] (ft) at (6.33,-4.45)
        {\textbf{Stage 3:} the stage-2 CRNN, fine-tuned on handwritten lines};
-  \node[outn] (out4) at (10.35,-4.45) {\textbackslash forall j \textbackslash notin S};
+  \node[outn] (out4) at (10.63,-4.45) {\textbackslash forall j \textbackslash notin S};
   \draw[->] (hw) -- (ft); \draw[->] (ft) -- (out4);
 \end{tikzpicture}
 \caption{Overview. Stage 1 classifies one symbol image. Stage 2 reads a whole equation in two ways: the
@@ -392,7 +393,7 @@ Stage 1: top-1 accuracy. Stages 2--3: \emph{exact match} (whole equation right) 
 \centering
 \begin{minipage}[b]{0.47\linewidth}
   \centering
-  \maybefig{width=0.82\linewidth}{fig_stage2_compare}
+  \maybefig{width=0.97\linewidth}{fig_stage2_compare}
   \caption{First validation equations any method reads wrong (not hand-picked); green: right, red: wrong.}
   \label{fig:compare}
 \end{minipage}\hfill

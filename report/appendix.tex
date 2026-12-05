@@ -1,6 +1,7 @@
 % appendix.tex: compiled only into final_report_appendix.pdf (see the header of final_report.tex).
 % Every table / figure here is written by the scripts in src/ (missing ones show as a red [TBD]).
 \clearpage
+\raggedbottom
 \appendix
 \section{Appendix: supplementary material}
 \vspace{-0.05in}
@@ -81,7 +82,7 @@ setting in bold.}
 \caption{Stage-2 CRNN search, best 5 of \res{CrnnTuneN} settings (\res{CrnnTuneEpochs} epochs on
 \res{CrnnTuneFrac}\% of the training lines, stage-1 initialization).}
 \label{tab:app-tune2}
-\maybetab{stage2_tuning_table}
+\resizebox{\linewidth}{!}{\maybetab{stage2_tuning_table}}
 
 \vspace{2mm}
 \caption{Stage-2 rule thresholds, best 5 of \res{RulesTuneN} settings (validation exact match).}
@@ -154,16 +155,21 @@ symbol error rate and CTC loss per epoch.}
 
 \begin{table}[H]
 \centering\small
-\begin{minipage}[t]{0.48\linewidth}
+\begin{minipage}[t]{0.36\linewidth}
   \centering
   \captionof{table}{Stage 3: most frequent symbol substitutions of the fine-tuned CRNN, handwritten
   validation lines (count / occurrences of the true symbol).}
   \maybetab{stage3_confusions}
 \end{minipage}\hfill
-\begin{minipage}[t]{0.48\linewidth}
-  \centering
-  \captionof{table}{Stage 3, all methods, handwritten validation lines (\%).}
-  \resizebox{\linewidth}{!}{\maybetab{stage3_table}}
+\begin{minipage}[t]{0.6\linewidth}
+  \centering\footnotesize
+  \captionof{table}{Stage 3, all methods (\%): \res{MwValLines} handwritten validation lines (top) and
+  \res{MwTestLines} test lines (bottom). Merged: near-identical symbols count as right.}
+  \setlength{\tabcolsep}{3pt}
+  \maybetab{stage3_table}
+
+  \vspace{2mm}
+  \maybetab{stage3_table_test}
 \end{minipage}
 \end{table}
 
@@ -177,7 +183,7 @@ symbol error rate and CTC loss per epoch.}
 
 \begin{figure}[H]
 \centering
-\maybefig{width=0.6\linewidth}{fig_stage3_preds_more}
+\maybefig{width=0.53\linewidth}{fig_stage3_preds_more}
 \caption{Stage 3: the first ten handwritten validation lines of 3--12 symbols (not hand-picked) and
 each model's reading (red: wrong).}
 \label{fig:app-hwpreds}

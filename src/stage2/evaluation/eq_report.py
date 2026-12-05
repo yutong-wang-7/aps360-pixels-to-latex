@@ -71,24 +71,33 @@ def write_report(results, figures, split):
 
 
 def fig_preds(data, rows, preds, names, out, name="fig_stage2_preds", n=5):
-    """The first n equations with each method's reading (green: whole equation right).
-    preds: {method label: list of class-id sequences}."""
+    """The first n equations with each method's reading (green: whole equation right, red: wrong).
+    preds: {method label: list of class-id sequences}. Laid out in inches like the stage-3 figure:
+    each image left-aligned at a fixed height, then one text row per reading with aligned labels."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     from plotting import GREEN, RED, save
     pick = rows[:n]
-    fig, axes = plt.subplots(len(pick), 1, figsize=(6.4, (0.42 + 0.11 * (len(preds) + 1)) * len(pick)))
-    for i, (ax, r) in enumerate(zip(np.atleast_1d(axes), pick)):
-        ax.imshow(255 - load_ink(eq_root(data) / r["file"]), cmap="gray", vmin=0, vmax=255)
-        ax.set_xticks([]); ax.set_yticks([])
+    width, img_h, row_h, gap = 3.3, 0.3, 0.1, 0.08
+    H = len(pick) * (img_h + row_h * (len(preds) + 1) + gap)
+    fig = plt.figure(figsize=(width, H))
+    lab = max(len(s) for s in ["true", *preds])
+    y = 0.0
+    for i, r in enumerate(pick):
+        ink = load_ink(eq_root(data) / r["file"])
+        w = min(width, img_h * ink.shape[1] / ink.shape[0])
+        ax = fig.add_axes([0, 1 - (y + img_h) / H, w / width, img_h / H])
+        ax.imshow(255 - ink, cmap="gray", vmin=0, vmax=255, aspect="auto")
+        ax.axis("off")
+        y += img_h
         lines = [("true", r["labels"], "black")] + [
             (label, P[i], GREEN if list(P[i]) == list(r["labels"]) else RED) for label, P in preds.items()]
-        for k, (label, seq, color) in enumerate(lines):
-            ax.annotate(f"{label}: " + " ".join(names[c] for c in seq), (0, 0), xycoords="axes fraction",
-                        xytext=(0, -2 - 7 * k), textcoords="offset points", va="top", fontsize=5.5,
-                        family="monospace", color=color)
-    fig.tight_layout(pad=0.2, h_pad=0.2 + 0.62 * len(lines))
+        for label, seq, color in lines:
+            y += row_h
+            fig.text(0, 1 - y / H, f"{label:<{lab}}  " + " ".join(names[c] for c in seq), fontsize=5.5,
+                     family="monospace", color=color, va="bottom")
+        y += gap
     save(fig, Path(out), name)
 
 
