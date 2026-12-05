@@ -86,7 +86,7 @@ classifies a $32{\times}32$ image of one printed or handwritten symbol into one 
 sequence, e.g.\ \texttt{\textbackslash forall x \textbackslash in A , x > 0}; \textbf{Stage 3} reads
 \emph{handwritten} ones. Machine learning fits because no template per class exists: shapes change with font
 and writer, classes look alike ($\epsilon/\varepsilon$, $l/I/|$), and in an equation symbols touch, break
-apart and differ only in size and height. All results are on fonts and writers unseen in training.
+apart and differ only in size and height. All results are on held-out data.
 
 % =====================================================================
 \section{Illustration}
@@ -165,7 +165,7 @@ baseline is the classical alternative: cut the line into connected components an
   Hand.\ equations & \res{MwHumanKept} + \res{MwSynth} synth. & \res{MwValLines} & \res{MwTestLines} \\
   \bottomrule
   \end{tabular}}
-  \captionof{table}{Datasets. Splits never share a font family or a writer. Printed examples:
+  \captionof{table}{Datasets. Printed splits never share a font family, HASYv2 splits a writer. Printed examples:
   Figs.~\ref{fig:steps}--\ref{fig:frames}.}
   \label{tab:data}
 \end{minipage}\hfill
@@ -448,7 +448,7 @@ No personal information (free fonts; HASYv2, MathWriting under non-commercial li
 % =====================================================================
 \section{Project Difficulty and Quality}
 \vspace{-0.05in}
-All data was built or filtered here, with font- and writer-disjoint splits. A CTC model beyond the labs
+All data was built or filtered here, with held-out splits. A CTC model beyond the labs
 beats a classical pipeline and reads over four in five unseen-font equations and \res{HwTestPrintedExact}\% of
 handwritten ones exactly. \emph{AI usage:}
 Claude (Anthropic) helped with code and editing; I chose the experiments and checked every result.
