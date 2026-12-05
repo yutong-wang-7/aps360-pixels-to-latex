@@ -421,7 +421,9 @@ sans-serif), \res{HasySplitTestWriters} new writers, \res{EqTestN} test-font equ
   sans-serif ones (baseline: 88.5, 53.0\%). From shortest to longest equations the rule-free baseline falls
   from 74\% to 35\%, the CRNN from 88\% to 72\%.
   \item \textbf{Stage 3.} The fine-tuned CRNN reads \res{HwTestPrintedExact}\% of \res{MwTestLines} test
-  lines exactly (symbol accuracy \res{HwTestPrintedSymAcc}\%), the printed CRNN \res{HwTestZeroshotExact}\%.
+  lines exactly (symbol accuracy \res{HwTestPrintedSymAcc}\%), the stage-1 start \res{HwTestStageoneExact}\%, the
+  printed CRNN \res{HwTestZeroshotExact}\%. Test lines are longer (\res{MwTestMeanLen} vs.\ \res{MwValMeanLen}
+  symbols), so exact match is below validation; at equal length the splits agree.
 \end{itemize}
 
 % =====================================================================
@@ -430,8 +432,8 @@ sans-serif), \res{HasySplitTestWriters} new writers, \res{EqTestN} test-font equ
 \begin{itemize}
   \item \textbf{Learned context beats hand-written rules.} The baseline chains ${\sim}95\%$-right steps, so
   errors compound; the CRNN learns size and height cues from data and cannot mis-segment.
-  \item \textbf{Reuse} speeds up training; it matters only with little data: on the 3.7k human-written
-  lines alone the printed CRNN start reached 20\% symbol error, the stage-1 start 65\% (appendix).
+  \item \textbf{Reuse} speeds up training and matters most with little data: on 3.7k human-written lines
+  the printed start reached 20\% symbol error, the stage-1 start 65\%; on all lines it adds only a little.
   \item \textbf{Limits.} Flat equations only: \res{MwStructPct}\% of MathWriting has 2-D structure that a
   left-to-right CTC reader cannot express. Next: sans-serif fonts and an attention decoder~\cite{im2latex}.
 \end{itemize}
