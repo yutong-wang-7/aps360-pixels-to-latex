@@ -1,14 +1,22 @@
-% appendix.tex: compiled only into final_report_appendix.pdf (see the header of final_report.tex).
+% appendix.tex: the whole of final_report_appendix.pdf (see the header of final_report.tex).
 % Every table / figure here is written by the scripts in src/ (missing ones show as a red [TBD]).
-\clearpage
+% References to the main report use the prefix M- (xr-hyper); the main report refers here with A-.
+\raggedbottom
 \appendix
+\renewcommand{\thefigure}{A\arabic{figure}}
+\renewcommand{\thetable}{A\arabic{table}}
 \section{Appendix: supplementary material}
 \vspace{-0.05in}
-This appendix is supplementary and not part of the 4-page report. It gives the data pipeline, the
-hyperparameter searches, ablations and error tables behind the numbers in the main text.
+This appendix supplements the 4-page final report and is not part of it; ``Section'', ``Table'' and ``Figure''
+numbers without an A refer to the report. It gives the data pipelines (\ref{sec:app-data}), every
+hyperparameter search (\ref{sec:app-tune}), ablations and learning curves (\ref{sec:app-curves}) and the
+error analysis (\ref{sec:app-errors}) behind the report's numbers.
 
 % =====================================================================
 \subsection{Data pipelines}
+\label{sec:app-data}
+Figure~\ref{fig:app-data} expands Section~\ref{M-sec:data} of the report: how each dataset is generated and
+what the models see.
 \begin{figure}[H]
 \centering
 \begin{tikzpicture}[font=\scriptsize, >={Stealth[length=3pt]}, node distance=3mm,
@@ -68,6 +76,10 @@ Spacing and sizing commands (\verb|\left \right \, \;|) are dropped and aliases 
 
 % =====================================================================
 \subsection{Hyperparameter searches}
+\label{sec:app-tune}
+Every search used only the validation data. Tables~\ref{tab:app-tune}--\ref{tab:app-tune3} give the best
+settings of the searches cited in Sections~\ref{M-sec:arch}--\ref{M-sec:baseline} of the report;
+Figure~\ref{fig:app-tune2} shows the whole CRNN search.
 \begin{table}[H]
 \centering\small
 \caption{Stage-1 search, best 5 settings per model (6 epochs on 30\% of the training images). Selected
@@ -81,7 +93,7 @@ setting in bold.}
 \caption{Stage-2 CRNN search, best 5 of \res{CrnnTuneN} settings (\res{CrnnTuneEpochs} epochs on
 \res{CrnnTuneFrac}\% of the training lines, stage-1 initialization).}
 \label{tab:app-tune2}
-\maybetab{stage2_tuning_table}
+\resizebox{\linewidth}{!}{\maybetab{stage2_tuning_table}}
 
 \vspace{2mm}
 \caption{Stage-2 rule thresholds, best 5 of \res{RulesTuneN} settings (validation exact match).}
@@ -107,16 +119,22 @@ panel per learning rate. Colour: LSTM width; solid / dashed: 1 / 2 LSTM layers.}
 
 % =====================================================================
 \subsection{Ablations and learning curves}
+\label{sec:app-curves}
+Tables~\ref{tab:app-abl}--\ref{tab:app-abl-test} switch the baseline's rules on one at a time (report,
+Section~\ref{M-sec:baseline}); the size rule gives most of the gain. Figure~\ref{fig:app-curves} gives the
+training and validation curves of every final model; each keeps its best validation epoch.
 \begin{table}[H]
 \centering\small
 \begin{minipage}[t]{0.48\linewidth}
   \centering
   \captionof{table}{Baseline rule ablation, validation equations (\%).}
+  \label{tab:app-abl}
   \resizebox{\linewidth}{!}{\maybetab{stage2_rules_ablation}}
 \end{minipage}\hfill
 \begin{minipage}[t]{0.48\linewidth}
   \centering
   \captionof{table}{Baseline rule ablation, test equations (\%).}
+  \label{tab:app-abl-test}
   \resizebox{\linewidth}{!}{\maybetab{stage2_rules_ablation_test}}
 \end{minipage}
 \end{table}
@@ -137,33 +155,47 @@ symbol error rate and CTC loss per epoch.}
 
 % =====================================================================
 \subsection{Errors}
+\label{sec:app-errors}
+The most frequent confusions of each model (Tables~\ref{tab:app-conf}--\ref{tab:app-conf3}), the full stage-3
+results (Table~\ref{tab:app-hw}), the stage-2 results by equation length (Figure~\ref{fig:app-length}) and
+more stage-3 readings (Figure~\ref{fig:app-hwpreds}); they back the report's Sections~\ref{M-sec:qual}
+and~\ref{M-sec:eval}.
 \begin{table}[H]
 \centering\small
 \begin{minipage}[t]{0.44\linewidth}
   \centering
   \captionof{table}{Most frequent CNN confusions on the printed validation fonts (count / images of the
   true class), with the ANN's count for the same pair.}
+  \label{tab:app-conf}
   \maybetab{confusions_table}
 \end{minipage}\hfill
 \begin{minipage}[t]{0.52\linewidth}
   \centering
   \captionof{table}{Most frequent errors of the fine-tuned CNN on the handwritten validation writers.}
+  \label{tab:app-conf-hasy}
   \maybetab{hasy_confusions_table}
 \end{minipage}
 \end{table}
 
 \begin{table}[H]
 \centering\small
-\begin{minipage}[t]{0.48\linewidth}
+\begin{minipage}[t]{0.36\linewidth}
   \centering
   \captionof{table}{Stage 3: most frequent symbol substitutions of the fine-tuned CRNN, handwritten
   validation lines (count / occurrences of the true symbol).}
+  \label{tab:app-conf3}
   \maybetab{stage3_confusions}
 \end{minipage}\hfill
-\begin{minipage}[t]{0.48\linewidth}
-  \centering
-  \captionof{table}{Stage 3, all methods, handwritten validation lines (\%).}
-  \resizebox{\linewidth}{!}{\maybetab{stage3_table}}
+\begin{minipage}[t]{0.6\linewidth}
+  \centering\footnotesize
+  \captionof{table}{Stage 3, all methods (\%): \res{MwValLines} handwritten validation lines (top) and
+  \res{MwTestLines} test lines (bottom). Merged: near-identical symbols count as right.}
+  \label{tab:app-hw}
+  \setlength{\tabcolsep}{3pt}
+  \maybetab{stage3_table}
+
+  \vspace{2mm}
+  \maybetab{stage3_table_test}
 \end{minipage}
 \end{table}
 
@@ -177,18 +209,19 @@ symbol error rate and CTC loss per epoch.}
 
 \begin{figure}[H]
 \centering
-\maybefig{width=0.6\linewidth}{fig_stage3_preds_more}
+\maybefig{width=0.53\linewidth}{fig_stage3_preds_more}
 \caption{Stage 3: the first ten handwritten validation lines of 3--12 symbols (not hand-picked) and
 each model's reading (red: wrong).}
 \label{fig:app-hwpreds}
 \end{figure}
 
-\textbf{Stage-3 errors.} Both trained models reach 86.6\% symbol accuracy on validation. The printed start
+\textbf{Stage-3 errors.} Both trained models reach 86.6\% symbol accuracy on validation
+(Table~\ref{tab:app-hw}; curves in Figure~\ref{fig:app-curves}). The printed start
 was best at epoch \res{HwPrintedBestEpoch}, the stage-1 start still improving at epoch \res{HwStageoneEpochs}.
-Most substitutions are symbols that differ only in size or a small stroke when handwritten: letter case
+Most substitutions (Table~\ref{tab:app-conf3}) are symbols that differ only in size or a small stroke when handwritten: letter case
 ($x/X$, $p/P$, $z/Z$), $1$ vs.\ $|$ and $l$, $+$ vs.\ $t$, $\cdot$ vs.\ $.$, $\times$ vs.\ $x$. Some are label
 noise: the writer's intended symbol is not always what MathWriting's label says (e.g.\ a lower-case $z$
-labelled $Z$, two $>$ written as \cmd{gg}), which caps exact match below 100\% for any reader.
+labelled $Z$, or $>>$ labelled as two $>$ but read as \cmd{gg}), which caps exact match below 100\% for any reader.
 
 % =====================================================================
 \subsection{AI usage}

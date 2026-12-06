@@ -1,18 +1,40 @@
-# From Pixels to LaTeX: math symbol image → LaTeX command (APS360)
+# From Pixels to LaTeX: math symbols and equations → LaTeX (APS360)
 
-Solo APS360 course project (Alan Wang). Input: a 32x32 image of one math symbol; output: its LaTeX
-command (160 classes). Models: ANN baseline and CNN primary, trained on rendered printed symbols
-(18 math fonts, split by font family) and tested on unseen fonts and, zero-shot and after fine-tuning,
-on handwritten symbols (HASYv2). Flat printed equations (stage 2) are a stretch goal for the final report.
+Solo APS360 course project (Alan Wang), in three stages, all over the same 160 symbol classes:
 
-## Current validation results (unseen fonts / writers)
-| Model | Params | Printed acc | Printed (merged) | Augmented | Handwriting zero-shot | Handwriting fine-tuned |
-|---|---|---|---|---|---|---|
-| ANN (baseline) | 316k | 96.3 | 98.4 | 85.6 | 49.4 | 68.7 |
-| CNN (primary)  | 692k | 98.0 | 98.9 | 94.1 | 63.3 | 78.4 |
+1. **Single symbols:** a 32x32 image of one math symbol -> its LaTeX command. ANN baseline and CNN, trained
+   on rendered printed symbols (18 math fonts, split by font family), tested on unseen fonts and on
+   handwritten symbols (HASYv2), zero-shot and after fine-tuning.
+2. **Flat printed equations:** an image of a one-line equation -> its LaTeX symbol sequence. Baseline:
+   segment, classify each piece with the stage-1 CNN, fix with size rules. Primary: a CRNN (stage-1 CNN +
+   LSTM) trained with CTC loss.
+3. **Flat handwritten equations (MathWriting):** the stage-2 CRNN fine-tuned on handwritten lines.
 
-"Merged": a prediction in the true class's near-identical group (e.g. o / O / 0) counts as correct.
-All numbers come from `figures/results_macros.tex`, written by `src/stage1/training/train.py`.
+## Results (%; every number is written by the scripts into `figures/*_macros.tex`)
+Stage 1, top-1 accuracy (printed: unseen fonts; handwritten: unseen writers):
+
+| Model | Params | Printed val | Printed test | Handwritten test, zero-shot | Handwritten test, fine-tuned |
+|---|---|---|---|---|---|
+| ANN (baseline) | 316k | 96.3 | 90.4 | 51.6 | 71.7 |
+| CNN (primary)  | 692k | 98.0 | 92.9 | 67.5 | 82.5 |
+
+Stages 2 and 3, exact match (whole equation right) and symbol accuracy (1 - edit distance / length):
+
+| Method | Exact val | Exact test | Symbol acc. val | Symbol acc. test |
+|---|---|---|---|---|
+| *Stage 2: 500 / 500 printed equations* | | | | |
+| Segment + CNN | 68.4 | 55.8 | 95.6 | 93.9 |
+| Segment + CNN + rules (baseline) | 79.6 | 71.0 | 97.3 | 96.1 |
+| CRNN (from the stage-1 CNN) | 95.8 | 82.8 | 99.6 | 98.1 |
+| CRNN, random init (ablation) | 96.4 | 86.0 | 99.6 | 98.4 |
+| *Stage 3: 1,233 / 872 handwritten lines* | | | | |
+| Printed CRNN, no handwriting | 10.2 | 2.9 | 41.2 | 39.7 |
+| CRNN trained from the stage-1 CNN | 50.2 | 39.8 | 86.6 | 87.9 |
+| Printed CRNN fine-tuned | 51.1 | 43.3 | 86.6 | 89.0 |
+
+Test data was used once, at the end. Stage-2 test fonts include two sans-serif families (the validation
+fonts are all serif), which explains most of the drop; stage-3 test lines are longer than validation ones
+(9.2 vs. 7.1 symbols).
 
 How every dataset is generated and processed (classes, fonts, rendering, augmentation, HASYv2 split,
 equation grammar): see [`data_generation.md`](data_generation.md).
@@ -159,7 +181,7 @@ Main metrics: top-1 / top-5 / macro-F1 on clean images of the unseen val fonts; 
   ~50 % of their images -> train, ~25 % -> val, ~25 % -> test; the bulk id -> train. Fine-tuning samples
   class-balanced batches, half printed and half handwritten.
 
-## Stage 2: flat printed equations (stretch goal)
+## Stage 2: flat printed equations
 Needs the stage-1 data and CNN (`make_dataset.py`, `train.py`). Both methods are scored on the same
 500 validation equations (val fonts) with the same metrics (`stage2/evaluation/eq_metrics.py`); `--test` once at the end.
 ```bash
@@ -205,8 +227,16 @@ It keeps only expressions whose LaTeX label is a flat sequence of the 160 stage-
 common unknown symbols) and `preview_{train,val}.png`. Check the preview and the unknown-symbol list first.
 
 ## Report
-`report/final_report.tex` and `report/progress_report.tex` (course template) reads every number from `figures/*_macros.tex` and every
-table from `figures/*.tex`, so re-running the scripts updates it; compile from inside `report/`.
+`report/final_report.tex` and `report/progress_report.tex` (course template) read every number from
+`figures/*_macros.tex` and every table from `figures/*.tex`, so re-running the scripts updates them (a missing
+number shows as a red [TBD]). Compile from inside `report/`:
+```bash
+pdflatex final_report.tex                     # final_report.pdf (4 pages + references)
+pdflatex -jobname=final_report_appendix "\def\withappendix{1}\input{final_report.tex}"   # appendix only
+```
+Run both lines twice: the two PDFs cite each other's figures and tables (the report's "Table A4" etc.;
+`xr-hyper`), which needs the other's `.aux`. The appendix (data pipelines, all hyperparameter searches,
+ablations, learning curves, error tables) is a separate PDF so the graded report stays within the page limit.
 
 ## AI usage
 Claude (Anthropic) was used as a coding and writing assistant: it helped implement parts of the code (in

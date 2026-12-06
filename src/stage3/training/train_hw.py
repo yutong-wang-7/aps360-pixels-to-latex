@@ -56,8 +56,8 @@ from plotting import plot_training_curve
 from train_crnn import run_epoch, train_crnn, tuned_config
 from train_loop import device, set_seed
 
-LABELS = {"hw_zeroshot": "printed CRNN, no handwriting", "hw_scratch": "CRNN, random init",
-          "hw_stage1": "CRNN, stage-1 CNN init", "hw_printed": "CRNN, printed-CRNN init (fine-tuned)"}
+LABELS = {"hw_zeroshot": "Printed CRNN as is", "hw_scratch": "From random weights",
+          "hw_stage1": "From stage-1 CNN", "hw_printed": "Fine-tuned CRNN"}
 ORDER = ["hw_zeroshot", "hw_scratch", "hw_stage1", "hw_printed"]
 MACRO = {"hw_zeroshot": "Zeroshot", "hw_scratch": "Scratch", "hw_stage1": "Stageone", "hw_printed": "Printed"}
 LR_FINETUNE = 1e-3            # --init printed: lower than the tuned 3e-3 of training from the stage-1 CNN
