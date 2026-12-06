@@ -231,11 +231,12 @@ common unknown symbols) and `preview_{train,val}.png`. Check the preview and the
 `figures/*_macros.tex` and every table from `figures/*.tex`, so re-running the scripts updates them (a missing
 number shows as a red [TBD]). Compile from inside `report/`:
 ```bash
-pdflatex final_report.tex                     # twice: final_report.pdf (4 pages + references)
-pdflatex -jobname=final_report_appendix "\def\withappendix{1}\input{final_report.tex}"   # twice: with appendix.tex
+pdflatex final_report.tex                     # final_report.pdf (4 pages + references)
+pdflatex -jobname=final_report_appendix "\def\withappendix{1}\input{final_report.tex}"   # appendix only
 ```
-The appendix (data pipelines, all hyperparameter searches, ablations, learning curves, error tables) is a
-separate PDF so the graded report stays within the page limit.
+Run both lines twice: the two PDFs cite each other's figures and tables (the report's "Table A4" etc.;
+`xr-hyper`), which needs the other's `.aux`. The appendix (data pipelines, all hyperparameter searches,
+ablations, learning curves, error tables) is a separate PDF so the graded report stays within the page limit.
 
 ## AI usage
 Claude (Anthropic) was used as a coding and writing assistant: it helped implement parts of the code (in

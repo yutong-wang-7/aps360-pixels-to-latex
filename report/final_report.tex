@@ -4,8 +4,9 @@
 \usepackage{aps360}
 \usepackage[utf8]{inputenc} % allow utf-8 input
 \usepackage[T1]{fontenc}    % use 8-bit T1 fonts
+\usepackage{xr-hyper}       % references between the report and the appendix pdf
 \usepackage{hyperref}       % hyperlinks
-\hypersetup{colorlinks=true, linkcolor=blue!55!black, citecolor=blue!55!black, urlcolor=blue!55!black}
+\hypersetup{colorlinks=true, linkcolor=blue!55!black, citecolor=blue!55!black, urlcolor=blue!55!black, filecolor=blue!55!black}
 \usepackage{url}            % simple URL typesetting
 \usepackage{booktabs}       % professional-quality tables
 \usepackage{amsfonts,amsmath,amssymb}
@@ -42,11 +43,14 @@
 % A number whose file does not exist yet shows as a red [TBD]; text still to write shows as a red \todo{...}.
 %
 % APPENDIX. The rubric limits the main text to 4 pages (references excluded) and gives 0% to any document
-% longer than 5 pages, without exempting appendices. So the appendix is compiled into a SEPARATE pdf:
+% longer than 5 pages, without exempting appendices. So the appendix is a SEPARATE pdf with only the appendix:
 %   pdflatex final_report.tex                                                 -> final_report.pdf (submit)
 %   pdflatex -jobname=final_report_appendix "\def\withappendix{1}\input{final_report.tex}"
 %                                                                             -> final_report_appendix.pdf
+% Each refers to the other's labels (xr-hyper; prefix A- for the appendix, M- for the report), so compile
+% both, then both again.
 \providecommand{\withappendix}{0}
+\ifnum\withappendix=1 \externaldocument[M-]{final_report}\else\externaldocument[A-]{final_report_appendix}\fi
 \newcommand{\TBD}[1][]{\textcolor{red}{[TBD#1]}}
 \newcommand{\inputif}[1]{\IfFileExists{../figures/#1.tex}{\input{../figures/#1.tex}}{}}
 \inputif{results_macros}\inputif{hasy_macros}\inputif{test_macros}
@@ -62,7 +66,8 @@
 \newcommand{\cmd}[1]{\texttt{\textbackslash #1}}
 \newcommand{\todo}[1]{\textcolor{red}{[#1]}}
 
-\title{From Pixels to \LaTeX: Reading Printed\\and Handwritten Math {\large(Final Report)}}
+\title{From Pixels to \LaTeX: Reading Printed\\and Handwritten Math
+  {\large\ifnum\withappendix=1 (Appendix to the Final Report)\else(Final Report)\fi}}
 
 \author{%
   Alan Wang \\
@@ -76,6 +81,9 @@
 
 \vspace{-0.5in}
 
+\ifnum\withappendix=1
+\input{appendix.tex}
+\else
 % =====================================================================
 \section{Introduction}
 \vspace{-0.05in}
@@ -86,7 +94,8 @@ classifies a $32{\times}32$ image of one printed or handwritten symbol into one 
 sequence, e.g.\ \texttt{\textbackslash forall x \textbackslash in A , x > 0}; \textbf{Stage 3} reads
 \emph{handwritten} ones. Machine learning fits because no template per class exists: shapes change with font
 and writer, classes look alike ($\epsilon/\varepsilon$, $l/I/|$), and in an equation symbols touch, break
-apart and differ only in size and height. All results are on held-out data.
+apart and differ only in size and height. Figure~\ref{fig:pipeline} shows how the stages build on each other;
+items numbered A1, A2, \dots\ are in the separate appendix.
 
 % =====================================================================
 \section{Illustration}
@@ -148,6 +157,7 @@ baseline is the classical alternative: cut the line into connected components an
 
 % =====================================================================
 \section{Data Processing}
+\label{sec:data}
 \vspace{-0.05in}
 \begin{figure}[h]
 \centering
@@ -176,7 +186,8 @@ baseline is the classical alternative: cut the line into connected components an
   \label{fig:hw}
 \end{minipage}
 \end{figure}
-All data is generated or converted by seeded scripts.
+All data is generated or converted by seeded scripts (sizes in Table~\ref{tab:data}, pipelines in
+Fig.~\ref{A-fig:app-data}).
 \begin{itemize}
   \item \textbf{Printed symbols.} Each glyph of 18 free math fonts~\cite{ctan} is rendered, cropped, padded
   to a square and resized to 28\,px in $32{\times}32$. Fonts are split by \emph{family} (with a look-alike
@@ -195,6 +206,7 @@ All data is generated or converted by seeded scripts.
 
 % =====================================================================
 \section{Architecture}
+\label{sec:arch}
 \vspace{-0.05in}
 % feature map as a box: front face = channels (thickness) x height, depth = width
 \newcommand{\fmap}[6]{% #1 x, #2 thickness, #3 height, #4 depth, #5 color, #6 name
@@ -276,23 +288,23 @@ and CTC decoding collapses them (fewer frames drawn than real).}
 \textbf{Stage 1: CNN} (Fig.~\ref{fig:arch}a). Four blocks of $3{\times}3$ convolution, batch norm, ReLU and
 $2{\times}2$ max pooling (32--256 channels), then FC~256 (dropout 0.3) and FC~160. Cross-entropy, Adam
 (learning rate $10^{-3}$, weight decay $10^{-4}$, batch 64), cosine schedule, 12 epochs, best validation epoch
-kept; from a 96-setting search. For handwriting it is fine-tuned on half printed, half HASY batches.
+kept; from a 96-setting search (Table~\ref{A-tab:app-tune}). For handwriting it is fine-tuned on half printed, half HASY batches.
 
 \textbf{Stage 2: CRNN} (Fig.~\ref{fig:arch}b). The encoder is the stage-1 CNN's four blocks,
 \emph{initialized with its weights}; all pools halve the height ($48{\to}3$), only the first halves the width,
-so a $1{\times}48{\times}W$ line becomes $W/2$ frames of 768 features. A bidirectional LSTM (\res{CrnnLayers}
-layer, \res{CrnnHidden} units per direction) gives each frame whole-line context; a linear layer gives 161
-scores per frame (160 classes and the CTC \emph{blank}). The CTC loss sums over all alignments of labels to
-frames, so no symbol boxes are needed; decoding takes the best class per frame, merges repeats and drops
-blanks. Adam (learning rate \res{CrnnLr}, weight decay $10^{-4}$, batch 32), cosine schedule,
-\res{CrnnEpochs} epochs, gradient clipping, best validation epoch kept; from a \res{CrnnTuneN}-setting search
-over learning rate, LSTM size and frame stride.
+so a $1{\times}48{\times}W$ line becomes $W/2$ frames of 768 features. A BiLSTM (\res{CrnnLayers} layer,
+\res{CrnnHidden} units per direction) adds whole-line context and a linear layer scores 161 classes per frame
+(160 and the CTC \emph{blank}). CTC sums over all label-to-frame alignments, so no symbol boxes are needed;
+decoding merges repeats and drops blanks. Adam (learning rate \res{CrnnLr}, weight decay $10^{-4}$, batch
+32), cosine schedule, \res{CrnnEpochs} epochs, gradient clipping, best validation epoch kept; from a
+\res{CrnnTuneN}-setting search over learning rate, LSTM size and frame stride (Fig.~\ref{A-fig:app-tune2}).
 \textbf{Stage 3:} the same CRNN, started from the trained stage-2 weights and fine-tuned on handwritten lines
 (learning rate \res{HwPrintedLr}, \res{HwPrintedEpochs} epochs; from a \res{HwTuneGrid}-setting search over
-learning rate, starting weights and training data).
+learning rate, start and data, Table~\ref{A-tab:app-tune3}).
 
 % =====================================================================
 \section{Baseline Model}
+\label{sec:baseline}
 \vspace{-0.05in}
 \textbf{Stage 1: ANN.} FC layers $1024{\to}256{\to}128{\to}160$ with ReLU and dropout 0.3 (\res{AnnParams}
 parameters), trained like the CNN.
@@ -304,9 +316,8 @@ equations and each line's size and baseline. \emph{Size:} in a near-identical gr
 $x/\times$, $./\cdot$) keep only classes whose height and bottom fit within \res{RulesZTol} robust standard
 deviations. \emph{Split:} cut a segment wider than \res{RulesSplitW}$\times$ its class's width at its
 emptiest column if both halves are more confident. \emph{Merge:} two $<$ closer than \res{RulesMergeGap}\,em
-become \cmd{ll}. Thresholds tuned on the validation equations (\res{RulesTuneN} settings).
-\textbf{Stage 3:} the printed CRNN applied to handwriting as is, and the stage-2 recipe trained on handwriting
-from the stage-1 CNN.
+become \cmd{ll}. Thresholds tuned on the validation equations (\res{RulesTuneN} settings, Table~\ref{A-tab:app-tunerules}).
+\textbf{Stage 3:} the printed CRNN as is, and the stage-2 recipe trained on handwriting.
 
 \begin{figure}[h]
 \centering
@@ -319,9 +330,11 @@ rule compares its height with the line and fixes it (green).}
 
 % =====================================================================
 \section{Quantitative Results}
+\label{sec:quant}
 \vspace{-0.05in}
-Stage 1: top-1 accuracy. Stages 2--3: \emph{exact match} (whole equation right) and \emph{symbol accuracy}
-($1-$ edit distance / number of symbols), which shows how close wrong readings are.
+Stage 1 is scored by top-1 accuracy, stages 2--3 by \emph{exact match} (whole equation right) and
+\emph{symbol accuracy} ($1-$ edit distance / length; Tables~\ref{tab:res1}--\ref{tab:res2}, curves in
+Fig.~\ref{A-fig:app-curves}).
 \begin{table}[h]
 \centering\footnotesize
 \setlength{\tabcolsep}{3.5pt}
@@ -368,8 +381,8 @@ Stage 1: top-1 accuracy. Stages 2--3: \emph{exact match} (whole equation right) 
   \item \textbf{Stage 1.} The CNN beats the ANN everywhere, most on distorted images (\res{CnnValAugAcc}
   vs.\ \res{AnnValAugAcc}\%).
   \item \textbf{Stage 2 baseline: good parts, poor equations.} Segmentation is right for \res{SegValEqOk}\%
-  of equations and the CNN reads true symbol boxes with \res{EqBaseOracleAcc}\% accuracy, yet only
-  \res{EqBaseExact}\% of equations are right (\res{EqBaserulesExact}\% with rules, mostly the size rule).
+  of equations and the CNN reads true boxes with \res{EqBaseOracleAcc}\% accuracy, yet only
+  \res{EqBaseExact}\% of equations are right (\res{EqBaserulesExact}\% with rules; Table~\ref{A-tab:app-abl}).
   \item \textbf{CRNN.} 7$\times$ fewer symbol errors than the baseline (2$\times$ on test). The stage-1 start
   reaches 0.9\% symbol error after one epoch (7.3\% from random weights), but both end level.
   \item \textbf{Stage 3.} The printed CRNN reads only \res{HwZeroshotExact}\% of handwritten lines exactly;
@@ -378,7 +391,10 @@ Stage 1: top-1 accuracy. Stages 2--3: \emph{exact match} (whole equation right) 
 
 % =====================================================================
 \section{Qualitative Results}
+\label{sec:qual}
 \vspace{-0.05in}
+Figures~\ref{fig:compare}--\ref{fig:hwpreds} show first errors, not hand-picked ones (frequent confusions:
+Tables~\ref{A-tab:app-conf}--\ref{A-tab:app-conf3}).
 \begin{itemize}
   \item \textbf{Baseline} (Fig.~\ref{fig:compare}). Without rules it confuses size-only pairs ($c/C$,
   $\cdot/.$); with rules, the \emph{comma} (alone, like $f$ or $/$) causes \res{RulesCommaWrong} of
@@ -386,8 +402,8 @@ Stage 1: top-1 accuracy. Stages 2--3: \emph{exact match} (whole equation right) 
   \item \textbf{CRNN.} It fires on one frame per symbol (Fig.~\ref{fig:frames}), so it never decides where
   symbols begin or end (no length errors on validation); its errors are look-alikes, mostly $Y\to\Upsilon$.
   \item \textbf{Handwriting} (Fig.~\ref{fig:hwpreds}). The printed CRNN reads handwritten letters as Greek
-  ($a\to\alpha$) or the wrong case ($c\to C$). Fine-tuned: case ($x/X$), look-alikes ($1/|$, $+/t$)
-  and doubtful labels.
+  ($a\to\alpha$) or the wrong case ($c\to C$). Fine-tuned: case ($x/X$), look-alikes ($1/|$, $+/t$),
+  doubtful labels (Fig.~\ref{A-fig:app-hwpreds}).
 \end{itemize}
 \begin{figure}[h]
 \centering
@@ -410,6 +426,7 @@ Stage 1: top-1 accuracy. Stages 2--3: \emph{exact match} (whole equation right) 
 
 % =====================================================================
 \section{Evaluation on New Data}
+\label{sec:eval}
 \vspace{-0.05in}
 Test data never influenced any choice and was used once, at the end: 4 unseen font families (two
 sans-serif), \res{HasySplitTestWriters} new writers, \res{EqTestN} test-font equations, MathWriting's test split.
@@ -419,12 +436,12 @@ sans-serif), \res{HasySplitTestWriters} new writers, \res{EqTestN} test-font equ
   \item \textbf{Stage 2.} The CRNN reads \res{EqTestCrnnExact}\% of test equations exactly, the baseline
   \res{EqTestBaserulesExact}\%. The drop comes from the sans-serif fonts ($l/|$, $U/\cup$, $V/\vee$ look
   alike), which the all-serif validation fonts hid: 92.5\% exact in the serif test fonts, 72.9\% in the
-  sans-serif ones (baseline: 88.5, 53.0\%). From shortest to longest equations the rule-free baseline falls
-  from 74\% to 35\%, the CRNN from 88\% to 72\%.
+  sans-serif ones (baseline: 88.5, 53.0\%). By length, the rule-free baseline falls from 74\% to 35\%, the
+  CRNN from 88\% to 72\% (Fig.~\ref{A-fig:app-length}).
   \item \textbf{Stage 3.} The fine-tuned CRNN reads \res{HwTestPrintedExact}\% of \res{MwTestLines} test
   lines exactly (symbol accuracy \res{HwTestPrintedSymAcc}\%), the stage-1 start \res{HwTestStageoneExact}\%, the
   printed CRNN \res{HwTestZeroshotExact}\%. Test lines are longer (\res{MwTestMeanLen} vs.\ \res{MwValMeanLen}
-  symbols), so exact match is below validation; at equal length the splits agree.
+  symbols), so exact match is below validation; at equal length the splits agree (Table~\ref{A-tab:app-hw}).
 \end{itemize}
 
 % =====================================================================
@@ -433,8 +450,9 @@ sans-serif), \res{HasySplitTestWriters} new writers, \res{EqTestN} test-font equ
 \begin{itemize}
   \item \textbf{Learned context beats hand-written rules.} The baseline chains ${\sim}95\%$-right steps, so
   errors compound; the CRNN learns size and height cues from data and cannot mis-segment.
-  \item \textbf{Reuse} speeds up training and matters most with little data: on 3.7k human-written lines
-  the printed start reached 20\% symbol error, the stage-1 start 65\%; on all lines it adds only a little.
+  \item \textbf{Reuse helps most when data is scarce.} On 3.7k human-written lines the printed CRNN start
+  reached 20\% symbol error, the stage-1 CNN start 65\% (Table~\ref{A-tab:app-tune3}); on all 90k it nearly
+  closes.
   \item \textbf{Limits.} Flat equations only: \res{MwStructPct}\% of MathWriting has 2-D structure that a
   left-to-right CTC reader cannot express. Next: sans-serif fonts and an attention decoder~\cite{im2latex}.
 \end{itemize}
@@ -469,8 +487,6 @@ Claude (Anthropic) helped with code and editing; I chose the experiments and che
 \bibitem{mathwriting} P.~Gervais, A.~Fadeeva, and A.~Maksai. MathWriting: A dataset for handwritten mathematical expression recognition. arXiv:2404.10690, 2024.
 \end{thebibliography}
 
-\ifnum\withappendix=1
-\input{appendix.tex}
 \fi
 
 \end{document}
