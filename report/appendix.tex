@@ -157,8 +157,7 @@ symbol error rate and CTC loss per epoch.}
 \subsection{Errors}
 \label{sec:app-errors}
 The most frequent confusions of each model (Tables~\ref{tab:app-conf}--\ref{tab:app-conf3}), the full stage-3
-results (Table~\ref{tab:app-hw}), the stage-2 results by equation length (Figure~\ref{fig:app-length}) and
-more stage-3 readings (Figure~\ref{fig:app-hwpreds}); they back the report's Sections~\ref{M-sec:qual}
+results (Table~\ref{tab:app-hw}), the stage-2 results by equation length (Figure~\ref{fig:app-length}) more stage-3 readings (Figure~\ref{fig:app-hwpreds}), a baseline example (Figure~\ref{fig:app-steps}) and the CRNN's per-frame output (Figure~\ref{fig:app-frames}); they back the report's Sections~\ref{M-sec:qual}
 and~\ref{M-sec:eval}.
 \begin{table}[H]
 \centering\small
@@ -213,6 +212,21 @@ and~\ref{M-sec:eval}.
 \caption{Stage 3: the first ten handwritten validation lines of 3--12 symbols (not hand-picked) and
 each model's reading (red: wrong).}
 \label{fig:app-hwpreds}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\maybefig{width=0.55\linewidth}{fig_stage2_steps}
+\caption{Baseline on a validation equation: rescaled alone, the small $c$ is read as $C$ (red); the size
+rule compares its height with the line and fixes it (green).}
+\label{fig:app-steps}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\maybefig{width=0.4\linewidth}{fig_stage2_frames}
+\caption{CRNN: best class per frame (blue; grey: blank) and where it fires on the line.}
+\label{fig:app-frames}
 \end{figure}
 
 \textbf{Stage-3 errors.} Both trained models reach 86.6\% symbol accuracy on validation

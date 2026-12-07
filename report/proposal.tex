@@ -1,0 +1,178 @@
+\documentclass[final]{article}
+\PassOptionsToPackage{numbers}{natbib}
+
+
+\usepackage{APS360}
+\usepackage[utf8]{inputenc} % allow utf-8 input
+\usepackage[T1]{fontenc}    % use 8-bit T1 fonts
+\usepackage{hyperref}       % hyperlinks
+\usepackage{url}            % simple URL typesetting
+\usepackage{booktabs}       % professional-quality tables
+\usepackage{amsfonts}       % blackboard math symbols
+\usepackage{nicefrac}       % compact symbols for 1/2, etc.
+\usepackage{microtype}      % microtypography
+\usepackage{xcolor}         % colors
+\makeatletter\providecommand{\@trackname}{}\makeatother % template defines this only with a track option
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
+
+\title{From Pixels to \LaTeX: Classifying Math Symbol Images into \LaTeX{} Commands}
+
+\author{%
+  Alan Wang \\
+  {1011974874}, {alanwyt.wang@mail.utoronto.ca}\\
+{\url{https://colab.research.google.com/drive/142rSFUdCGIJllbW7LEh6LAwrdicX8LCu}}\\
+}
+
+\begin{document}
+
+\maketitle
+
+\vspace{-0.5in}
+
+\section*{Introduction}
+Typesetting mathematics in \LaTeX{} is slowed down by recall: users often forget the command for a symbol (\texttt{\textbackslash epsilon} vs.\ \texttt{\textbackslash varepsilon}, \texttt{\textbackslash leq}, \texttt{\textbackslash nabla}), and tools such as Detexify~\cite{detexify} exist for exactly this reason. My goal is to train a deep-learning classifier that, given an image of a single math symbol, outputs its \LaTeX{} command, which could power a lookup tool for students and researchers who recognize a symbol but not its command. My eventual target is about $K\approx160$ classes (Appendix~A): Latin letters, Greek letters (including variants such as $\varepsilon$ and $\varphi$), digits, and common operators, relations, and punctuation with no structural role (no fractions, exponents, roots, or big operators with limits). The project has three stages: (1) printed single symbols; (2) printed \emph{flat} equations (segment, then classify each symbol left to right); (3) handwritten symbols and equations (stretch goal).
+
+Deep learning is a good fit because the difficulty is not a single canonical shape per class but variation in font, weight, scale, and (later) handwriting, together with many near-identical pairs: $\epsilon$/$\varepsilon$, $\phi$/$\varphi$, \texttt{o}/\texttt{0}/$\circ$, \texttt{l}/\texttt{1}/$|$, \texttt{x}/$\times$. Hand-built templates break when the font changes, whereas a CNN learns stroke features directly from data, and rendered labels are free and unlimited.
+\textbf{Success criteria:} top-1 accuracy and macro-F1 on a test set of \emph{fonts never seen in training}, a confusion analysis on look-alike pairs, and accuracy on handwritten symbols as a measure of domain shift. For stage 2, I will report equation-level exact match, with segmentation and classification errors counted separately.
+
+\section*{Illustration}
+\vspace{-0.05\textwidth}
+\begin{figure}[!h]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[
+      font=\scriptsize,
+      box/.style={draw, rounded corners=1.5pt, align=center, inner sep=2.5pt},
+      data/.style={box, fill=gray!14, text width=2.3cm},
+      enc/.style={draw, fill=blue!28},
+      encp/.style={draw, fill=blue!9},
+      head/.style={draw, fill=teal!25},
+      flow/.style={-{Stealth[length=3pt]}},
+      a1/.style={-{Stealth[length=4pt]}, thick},
+      a2/.style={-{Stealth[length=4pt]}, thick, dashed, orange!85!black},
+      a3/.style={-{Stealth[length=4pt]}, thick, dotted, green!45!black},
+      top/.style={anchor=south, align=center, inner sep=1pt},
+      bot/.style={anchor=north, align=center, inner sep=1pt}]
+    % data sources (one per stage)
+    \node[data] (d1) at (1.45,1.3) {\textbf{Stage 1:}\\ render symbol,\\ random font, augment};
+    \node[data] (d2) at (1.45,0) {\textbf{Stage 2:}\\ render equation,\\ segment, crop};
+    \node[data] (d3) at (1.45,-1.3) {\textbf{Stage 3:}\\ HASYv2 handwritten\\ symbols};
+    % CNN
+    \node[draw, fill=gray!14, minimum width=0.3cm, minimum height=2.0cm] (in) at (3.7,0) {};
+    \node[enc,  minimum width=0.35cm, minimum height=1.75cm] (c1) at (4.6,0) {};
+    \node[encp, minimum width=0.35cm, minimum height=0.95cm] (p1) at (5.5,0) {};
+    \node[enc,  minimum width=0.6cm,  minimum height=0.8cm]  (c2) at (6.4,0) {};
+    \node[encp, minimum width=0.6cm,  minimum height=0.45cm] (p2) at (7.3,0) {};
+    \node[head, minimum width=0.2cm,  minimum height=1.6cm]  (fl) at (8.2,0) {};
+    \node[head, minimum width=0.2cm,  minimum height=1.1cm]  (f1) at (9,0) {};
+    \node[head, minimum width=0.2cm,  minimum height=0.7cm]  (lg) at (9.8,0) {};
+    \node[head, rounded corners=1.5pt, align=center, inner sep=3pt] (sm) at (10.8,0) {softmax};
+    \node[head, rounded corners=1.5pt, align=center, inner sep=3pt] (am) at (12.1,0) {argmax};
+    \node[box, fill=red!12, anchor=west] (loss) at (11,1.4) {Loss: cross-entropy};
+    \node[top] (yl) at ([yshift=3.5mm]loss.north) {true label $y$};
+    \draw[flow, red!70!black] (yl.south) -- (loss.north);
+    % operation labels above
+    \node[top] at (3.7,1.1) {Input\\ image};
+    \node[top] at (4.6,1.05) {Conv,\\ ReLU};
+    \node[top] at (5.5,0.65) {Max\\ pool};
+    \node[top] at (6.4,0.55) {Conv,\\ ReLU};
+    \node[top] at (7.3,0.45) {Max\\ pool};
+    \node[top] at (8.2,1.05) {Flatten};
+    \node[top] at (9,0.75) {FC,\\ ReLU};
+    \node[top] at (9.8,0.55) {FC,\\ $K$ logits};
+    \node[bot] at (3.7,-1.05) {crop, pad,\\ resize,\\ normalize};
+    % internal flow
+    \draw[flow] (in) -- (c1); \draw[flow] (c1) -- (p1); \draw[flow] (p1) -- (c2); \draw[flow] (c2) -- (p2);
+    \draw[flow] (p2) -- (fl); \draw[flow] (fl) -- (f1); \draw[flow] (f1) -- (lg); \draw[flow] (lg) -- (sm); \draw[flow] (sm) -- (am);
+    \draw[flow, red!70!black] (sm.north) |- (loss.west);
+    % braces
+    \draw (4.55,-0.97) -- (4.55,-1.07) -- (7.8,-1.07) -- (7.8,-0.97);
+    \draw (7.95,-0.97) -- (7.95,-1.07) -- (10.05,-1.07) -- (10.05,-0.97);
+    \node[bot] at (6.2,-1.2) {\textbf{Feature Learning}\\ {[Conv+ReLU $\to$ Max pool]} $\times N$\\ channels grow, height $\times$ width shrink};
+    \node[bot] at (9,-1.2) {\textbf{Classifier head}\\ flatten, FC layers};
+    % stage inputs
+    \draw[a1] (d1.east) to[out=0,in=180] ([yshift=7mm]in.west);
+    \draw[a2] (d2.east) -- (in.west);
+    \draw[a3] (d3.east) to[out=0,in=180] ([yshift=-7mm]in.west);
+    % outputs, in parallel and symmetric about the CNN axis
+    \node[box, fill=green!18, anchor=west] (out1) at (13,0.7) {\textbf{Stages 1, 3 output:}\\ \texttt{\textbackslash varphi}};
+    \node[box, fill=green!18, anchor=west] (out2) at (13,-0.75) {\textbf{Stage 2 output:}\\ joined left to right\\ \texttt{x+\textbackslash alpha\textbackslash leq\textbackslash beta}};
+    \draw[a1] (am.north) |- (out1.west);
+    \draw[a2] (am.south) |- (out2.west);
+  \end{tikzpicture}}
+  \caption{\small Pipeline overview. Stages 1 (solid arrow), 2 (dashed) and 3 (dotted) feed the same CNN. Stage 2 also segments each equation before the CNN and joins the per-symbol predictions after it (dashed output); the solid output serves stages 1 and 3. Thin black arrows are the CNN's forward pass; the loss (red) is used in training only. Colours: grey = data, blue = feature learning (dark: convolution + ReLU, light: max pooling), teal = head, red = loss, green = output. Block sizes are illustrative.}
+  \label{fig:pipeline}
+\end{figure}
+\vspace{-0.6em}
+
+\section*{Background \& Related Work}
+\textbf{Symbol lookup.} Detexify~\cite{detexify} lets a user draw a symbol in the browser and returns matching \LaTeX{} commands, using stroke input rather than images.
+\textbf{Formula recognition.} Deng et al.~\cite{im2latex} generate \LaTeX{} markup from formula images with an attention-based encoder--decoder. pix2tex~\cite{pix2tex} is an open-source transformer-based image-to-\LaTeX{} converter, and Mathpix Snip~\cite{mathpix} is a commercial tool that converts screenshots of printed and handwritten math into \LaTeX{}. Watch, Attend and Parse~\cite{wap} applies an attention-based encoder--decoder to handwritten expressions. Unlike these systems, my project classifies isolated symbols from images into \LaTeX{} commands and tests generalization to unseen fonts and handwriting.
+
+\section*{Data Processing}
+\textbf{Class set.} I define one canonical \LaTeX{} command per visual glyph: commands that render identically (e.g.\ \texttt{\textbackslash le}/\texttt{\textbackslash leq}) are merged. The full list is in Appendix~A; I begin with a subset (digits, Latin letters, a few operators) and add groups as time permits.
+
+\textbf{Generation (stage 1).} Each symbol is rendered at high resolution with \LaTeX{} or Unicode math fonts, in roughly a dozen freely licensed fonts from standard TeX Live packages (e.g.\ Latin Modern, Times-style, Palatino-style, STIX). Each render is cropped to its bounding box, padded to a square, resized to $32{\times}32$ with area interpolation, and normalized. Training images get small random rotation, scale and shift, stroke-weight change, blur, and noise. All generation is seeded.
+
+\textbf{Splits.} I split by \emph{font}, not by image: training, validation, and test fonts are disjoint (roughly 8/2/2 fonts), so test accuracy measures generalization to unseen fonts. \textbf{Cleaning.} I discard failed or empty renders and merge classes whose renders are pixel-identical within every font.
+
+\textbf{Equations and handwriting (stages 2--3).} Flat equations are generated by rendering random sequences of class-set symbols one at a time (font and spacing varied), keeping each symbol's box and label. Segmentation uses connected components, merging multi-part symbols (\texttt{i}, $=$, $\div$) by overlap and ordering left to right; being classical rather than learned, it may fail on touching symbols. For handwritten symbols I will use HASYv2~\cite{hasy}, a public set of 32$\times$32 handwritten symbol images with \LaTeX{} labels: its labels are mapped to my canonical set, unmapped classes are dropped, and it is used first as a zero-shot test set and then for fine-tuning. For handwritten equations, CROHME~\cite{crohme} is a candidate source.
+
+\section*{Architecture}
+I will compare several model families on identical splits using the metrics above. My primary model is tentatively a \textbf{CNN}~\cite{lenet} trained from scratch in PyTorch, following the course blueprint (Figure~\ref{fig:pipeline}): a stack of convolution + ReLU and max-pooling blocks (channel depth grows, height and width shrink), then a flatten layer and fully connected layers producing $K$ logits, trained with cross-entropy. A CNN is a sensible first choice because stroke features are local, and small shifts should not change the class. The other candidates are an \textbf{ANN} (multilayer perceptron on the flattened image), which is also my baseline, and a small \textbf{Vision Transformer}~\cite{vit} on image patches. Depth, width, and optimizer settings will be decided on the validation fonts, and the model I finally use may differ from this sketch and may not be the CNN.
+
+\section*{Baseline Model}
+My baseline is an ANN (multilayer perceptron): the $32{\times}32$ image is flattened and passed through a few fully connected layers with ReLU, trained with the same data, splits, and loss as the CNN. It is a good baseline because (1)~it is simple and a standard reference point; (2)~it shares the input and training pipeline, so any gap to the other models comes from the architecture; and (3)~it has no spatial inductive bias, so the CNN--ANN gap shows what convolution contributes.
+
+\section*{Ethical Considerations}
+Rendered data contains no personal information, but I will respect the licenses of the fonts used and, for handwritten data, the dataset's license and attribution terms. Models trained on few fonts or writing styles perform worse on unfamiliar ones; for handwriting this means lower accuracy for writers whose conventions differ from the training population or who have motor impairments, an accessibility concern. Some glyphs are inherently ambiguous without context (\texttt{o}/\texttt{0}/\texttt{O}), and a closed-set classifier will confidently mislabel symbols outside its $K$ classes, so any tool built on it should show top-$k$ suggestions.
+
+\newpage
+\small
+\begin{thebibliography}{9}
+
+\bibitem{detexify} D.~Kirsch. Detexify \LaTeX{} handwritten symbol recognition. \url{https://detexify.kirelabs.org}. Accessed Oct.~2026.
+
+\bibitem{im2latex} Y.~Deng, A.~Kanervisto, J.~Ling, and A.~M.~Rush. Image-to-markup generation with coarse-to-fine attention. In \emph{ICML}, 2017.
+
+\bibitem{pix2tex} L.~Blecher. pix2tex: \LaTeX{} OCR. \url{https://github.com/lukas-blecher/LaTeX-OCR}. Accessed Oct.~2026.
+
+\bibitem{mathpix} Mathpix, Inc. Mathpix Snip. \url{https://mathpix.com}. Accessed Oct.~2026.
+
+\bibitem{wap} J.~Zhang, J.~Du, S.~Zhang, D.~Liu, Y.~Hu, J.~Hu, S.~Wei, and L.~Dai. Watch, attend and parse: An end-to-end neural network based approach to handwritten mathematical expression recognition. \emph{Pattern Recognition}, 71:196--206, 2017.
+
+\bibitem{hasy} M.~Thoma. The HASYv2 dataset. \emph{arXiv:1701.08380}, 2017.
+
+\bibitem{crohme} H.~Mouch\`ere, C.~Viard-Gaudin, R.~Zanibbi, and U.~Garain. ICFHR2016 CROHME: Competition on recognition of online handwritten mathematical expressions. In \emph{ICFHR}, 2016.
+
+\bibitem{lenet} Y.~LeCun, L.~Bottou, Y.~Bengio, and P.~Haffner. Gradient-based learning applied to document recognition. \emph{Proceedings of the IEEE}, 86(11):2278--2324, 1998.
+
+\bibitem{vit} A.~Dosovitskiy et al. An image is worth 16x16 words: Transformers for image recognition at scale. In \emph{ICLR}, 2021.
+
+\end{thebibliography}
+
+\vspace{1em}
+\section*{Appendix A: Symbols to Recognize}
+\footnotesize\raggedright
+\newcommand{\sym}[1]{\mbox{$\csname #1\endcsname$\,:\,\texttt{\textbackslash #1}}\hspace{1.1em plus 0.3em}}
+\textbf{Disclaimer.} This is the \emph{eventual} target (about 160 classes). I will start with a smaller subset (digits, Latin letters, and a few common operators) and add groups as time permits; the final list may be reduced or changed. One canonical command is used per visual glyph (e.g.\ \texttt{\textbackslash leq} for \texttt{\textbackslash le}), and Greek capitals identical to Latin letters (A, B, E, \dots) and omicron are labeled as Latin.
+
+\textbf{Digits (10) and Latin letters (52):} \texttt{0--9}, \texttt{a--z}, \texttt{A--Z}.
+
+\textbf{Greek lowercase (29):}
+\sym{alpha}\sym{beta}\sym{gamma}\sym{delta}\sym{epsilon}\sym{varepsilon}\sym{zeta}\sym{eta}\sym{theta}\sym{vartheta}\sym{iota}\sym{kappa}\sym{lambda}\sym{mu}\sym{nu}\sym{xi}\sym{pi}\sym{varpi}\sym{rho}\sym{varrho}\sym{sigma}\sym{varsigma}\sym{tau}\sym{upsilon}\sym{phi}\sym{varphi}\sym{chi}\sym{psi}\sym{omega}
+
+\textbf{Greek capitals (11):}
+\sym{Gamma}\sym{Delta}\sym{Theta}\sym{Lambda}\sym{Xi}\sym{Pi}\sym{Sigma}\sym{Upsilon}\sym{Phi}\sym{Psi}\sym{Omega}
+
+\textbf{Arithmetic and relations (21):} \texttt{+ - = < >}
+\sym{pm}\sym{mp}\sym{times}\sym{div}\sym{cdot}\sym{ast}\sym{circ}\sym{leq}\sym{geq}\sym{neq}\sym{approx}\sym{equiv}\sym{sim}\sym{propto}\sym{ll}\sym{gg}
+
+\textbf{Sets, logic, arrows, misc.\ (24):}
+\sym{in}\sym{notin}\sym{subset}\sym{subseteq}\sym{supset}\sym{supseteq}\sym{cup}\sym{cap}\sym{emptyset}\sym{forall}\sym{exists}\sym{neg}\sym{wedge}\sym{vee}\sym{to}\sym{leftarrow}\sym{Rightarrow}\sym{Leftarrow}\sym{Leftrightarrow}\sym{infty}\sym{partial}\sym{nabla}\sym{perp}\sym{angle}
+
+\textbf{Punctuation and delimiters (13):} \texttt{. , ; : ! ( ) [ ] \{ \} | /}
+
+
+\end{document}
